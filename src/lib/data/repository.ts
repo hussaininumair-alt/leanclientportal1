@@ -9,6 +9,8 @@ import type {
   Notification,
   Organization,
   Project,
+  Role,
+  ServiceLine,
   Task,
   UserProfile,
 } from "@/types/domain";
@@ -37,6 +39,69 @@ export class ApprovalDecisionError extends Error {
 
 export const NOTE_MAX_LENGTH = 2000;
 
+// ─── Onboarding: clients, projects, invitations ──────────────────────
+
+export type OnboardingErrorCode =
+  | "forbidden"
+  | "invalid"
+  | "not_found"
+  | "code_taken"
+  | "email_taken"
+  | "not_configured"
+  | "email_failed"
+  | "unknown";
+
+/** Thrown by createOrganization / createProject / inviteUser. `message` is safe to show. */
+export class OnboardingError extends Error {
+  constructor(
+    public readonly code: OnboardingErrorCode,
+    message?: string,
+  ) {
+    super(message ?? code);
+    this.name = "OnboardingError";
+  }
+}
+
+export interface CreateOrganizationInput {
+  name: string;
+  city: string;
+  segment: Organization["segment"];
+  accountManagerId: string | null;
+}
+
+export interface CreateProjectInput {
+  organizationId: string;
+  name: string;
+  code: string;
+  serviceLine: ServiceLine;
+  startDate: string;
+  dueDate: string;
+  description: string;
+  leadId: string | null;
+  memberIds: string[];
+}
+
+export type InviteDelivery = "email" | "link";
+
+export interface InviteUserInput {
+  email: string;
+  fullName: string;
+  role: Role;
+  /** Required for client roles, null for Lean System staff. */
+  organizationId: string | null;
+  title: string | null;
+  /** "email": Supabase sends the invitation. "link": return a link to share yourself. */
+  delivery: InviteDelivery;
+  /** Absolute origin of this app, e.g. https://workspace.example.com */
+  appOrigin: string;
+}
+
+export interface InviteUserResult {
+  user: UserProfile;
+  /** Present for delivery "link". Single use; opens the set-password page. */
+  link: string | null;
+}
+
 /**
  * The data contract every page reads through.
  *
@@ -60,6 +125,13 @@ export interface WorkspaceRepository {
 
   /** Client admin decision on a pending approval. Throws ApprovalDecisionError. */
   decideApproval(input: DecideApprovalInput): Promise<Approval>;
+
+  /** Super Admin only. Throws OnboardingError. */
+  createOrganization(input: CreateOrganizationInput): Promise<Organization>;
+  /** Super Admin and Project Manager. Throws OnboardingError. */
+  createProject(input: CreateProjectInput): Promise<Project>;
+  /** Super Admin only. Creates the account (status "invited") and sends or returns the invitation. */
+  inviteUser(input: InviteUserInput): Promise<InviteUserResult>;
 
   listThreads(): Promise<MessageThread[]>;
   listNotifications(): Promise<Notification[]>;

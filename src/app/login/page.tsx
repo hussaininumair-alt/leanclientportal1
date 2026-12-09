@@ -7,6 +7,7 @@ import { homePathFor, isInternalRole, ROLE_LABELS } from "@/lib/auth/permissions
 import { Avatar } from "@/components/ui/avatar";
 import { Wordmark } from "@/components/layout/logo";
 import { LoginForm } from "./login-form";
+import { FragmentForwarder } from "./fragment-forwarder";
 import { signInAsDemoPersona } from "./actions";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -38,6 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="text-xs text-faint">© {new Date().getFullYear()} Lean System</p>
       </aside>
 
+      <FragmentForwarder />
       {/* Form */}
       <main className="flex items-center justify-center bg-paper px-6 py-12">
         <div className="w-full max-w-sm">

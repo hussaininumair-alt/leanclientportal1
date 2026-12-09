@@ -1,7 +1,7 @@
 import "server-only";
 import * as fx from "@/demo/fixtures";
-import { isClientRole } from "@/lib/auth/permissions";
-import { ApprovalDecisionError, NOTE_MAX_LENGTH, type WorkspaceRepository } from "@/lib/data/repository";
+import { isClientRole, isInternalRole } from "@/lib/auth/permissions";
+import { ApprovalDecisionError, NOTE_MAX_LENGTH, OnboardingError, type WorkspaceRepository } from "@/lib/data/repository";
 import type { UserProfile } from "@/types/domain";
 
 const byDateDesc = <T,>(key: keyof T) => (a: T, b: T) => String(b[key]).localeCompare(String(a[key]));
@@ -23,6 +23,16 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
   const orgIds = new Set(visibleProjects.map((p) => p.organizationId));
   if (client && viewer.organizationId) orgIds.add(viewer.organizationId);
   const canSeeOrg = (id: string) => manager || orgIds.has(id);
+  const logActivity = (organizationId: string, projectId: string | null, verb: string, targetLabel: string) =>
+    fx.activity.push({
+      id: `act_${Date.now()}`,
+      organizationId,
+      projectId,
+      actorId: viewer.id,
+      verb,
+      targetLabel,
+      createdAt: new Date().toISOString(),
+    });
 
   return {
     async listOrganizations() {
@@ -127,6 +137,93 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       }
       return { ...a };
     },
+    // The three onboarding methods mirror public.create_client_organization(),
+    // public.create_project() and the server-side invitation flow.
+    async createOrganization(input) {
+      if (viewer.role !== "super_admin") throw new OnboardingError("forbidden", "You don't have permission to do that.");
+      const name = input.name.trim().replace(/\s+/g, " ");
+      if (name.length < 2 || name.length > 120) throw new OnboardingError("invalid", "Enter a name between 2 and 120 characters.");
+      if (input.accountManagerId && !isActiveStaff(input.accountManagerId)) {
+        throw new OnboardingError("invalid", "The account manager must be an active member of the Lean System team.");
+      }
+      const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";
+      let slug = base;
+      for (let n = 2; fx.organizations.some((o) => o.slug === slug); n++) slug = `${base}-${n}`;
+      const org = {
+        id: `org_${Date.now()}`,
+        name,
+        slug,
+        segment: input.segment,
+        city: input.city.trim(),
+        status: "onboarding" as const,
+        accountManagerId: input.accountManagerId,
+        createdAt: new Date().toISOString(),
+      };
+      fx.organizations.push(org);
+      logActivity(org.id, null, "added client", org.name);
+      return { ...org };
+    },
+    async createProject(input) {
+      if (!manager) throw new OnboardingError("forbidden", "You don't have permission to do that.");
+      const org = fx.organizations.find((o) => o.id === input.organizationId && o.status !== "archived");
+      if (!org) throw new OnboardingError("not_found", "That client no longer exists.");
+      const name = input.name.trim().replace(/\s+/g, " ");
+      const code = input.code.trim().toUpperCase();
+      if (name.length < 2 || name.length > 140) throw new OnboardingError("invalid", "Enter a name between 2 and 140 characters.");
+      if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(code)) throw new OnboardingError("invalid", "Project codes are 2 to 20 letters, numbers or hyphens.");
+      if (!input.startDate || !input.dueDate || input.dueDate < input.startDate) {
+        throw new OnboardingError("invalid", "The due date must be on or after the start date.");
+      }
+      if (fx.projects.some((p) => p.code === code)) throw new OnboardingError("code_taken", "That project code is already used. Choose another.");
+      const team = [...new Set([...input.memberIds, ...(input.leadId ? [input.leadId] : [])])];
+      if (!team.every(isActiveStaff)) {
+        throw new OnboardingError("invalid", "The project lead and team must be active members of the Lean System team.");
+      }
+      const project = {
+        id: `prj_${Date.now()}`,
+        organizationId: org.id,
+        code,
+        name,
+        description: input.description.trim(),
+        serviceLine: input.serviceLine,
+        status: "planning" as const,
+        health: "on_track" as const,
+        progress: 0,
+        startDate: input.startDate,
+        dueDate: input.dueDate,
+        leadId: input.leadId,
+        memberIds: team,
+      };
+      fx.projects.push(project);
+      if (org.status === "onboarding") org.status = "active";
+      logActivity(org.id, project.id, "created project", project.name);
+      return { ...project };
+    },
+    async inviteUser(input) {
+      if (viewer.role !== "super_admin") throw new OnboardingError("forbidden", "You don't have permission to do that.");
+      const email = input.email.trim().toLowerCase();
+      const clientRole = isClientRole(input.role);
+      if (clientRole && !fx.organizations.some((o) => o.id === input.organizationId)) {
+        throw new OnboardingError("invalid", "Choose the client this person belongs to.");
+      }
+      if (fx.users.some((u) => u.email.toLowerCase() === email)) {
+        throw new OnboardingError("email_taken", "Someone with this email already has an account.");
+      }
+      const user = {
+        id: `usr_${Date.now()}`,
+        fullName: input.fullName.trim() || email,
+        email,
+        role: input.role,
+        organizationId: clientRole ? input.organizationId : null,
+        title: input.title?.trim() || null,
+        avatarUrl: null,
+        status: "invited" as const,
+        lastActiveAt: null,
+      };
+      fx.users.push(user);
+      // Demo mode sends nothing and has no real accounts, so there is no link.
+      return { user: { ...user }, link: null };
+    },
     async listThreads() {
       return fx.threads.filter((t) => canSeeOrg(t.organizationId)).sort(byDateDesc("lastMessageAt"));
     },
@@ -145,6 +242,10 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       return filter?.limit ? list.slice(0, filter.limit) : list;
     },
   };
+}
+
+function isActiveStaff(id: string): boolean {
+  return fx.users.some((u) => u.id === id && u.status === "active" && isInternalRole(u.role));
 }
 
 export function findDemoUser(id: string | undefined): UserProfile | null {

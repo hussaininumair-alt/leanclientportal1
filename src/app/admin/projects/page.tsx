@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Plus } from "lucide-react";
 import { requireArea } from "@/lib/auth/session";
@@ -30,8 +31,10 @@ export default async function AdminProjects({ searchParams }: { searchParams: Pr
         description="All client engagements, their health and delivery teams."
         actions={
           can(user.role, "admin.projects.manage") && (
-            <Button variant="primary" disabled title="Project creation ships in the next phase">
-              <Plus /> New project
+            <Button variant="primary" asChild>
+              <Link href="/admin/projects/new">
+                <Plus /> New project
+              </Link>
             </Button>
           )
         }

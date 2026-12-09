@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { requireCapability } from "@/lib/auth/session";
-import { ROLE_LABELS } from "@/lib/auth/permissions";
+import Link from "next/link";
+import { UserPlus } from "lucide-react";
+import { can, ROLE_LABELS } from "@/lib/auth/permissions";
+import { Button } from "@/components/ui/button";
 import { daysUntil, formatRelative } from "@/lib/format";
 import { PageHeader } from "@/components/layout/page-header";
 import { Panel } from "@/components/shared/panel";
@@ -12,13 +15,25 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Team" };
 
 export default async function TeamPage() {
-  const { repo } = await requireCapability("admin.team.view");
+  const { user, repo } = await requireCapability("admin.team.view");
   const [staff, projects, tasks] = await Promise.all([repo.listUsers({ internal: true }), repo.listProjects(), repo.listTasks()]);
   const open = tasks.filter((t) => t.status !== "done");
 
   return (
     <>
-      <PageHeader title="Team" description="Lean System staff, their assignments and current workload." />
+      <PageHeader
+        title="Team"
+        description="Lean System staff, their assignments and current workload."
+        actions={
+          can(user.role, "admin.users.manage") && (
+            <Button variant="primary" asChild>
+              <Link href="/admin/users/invite?role=team_member">
+                <UserPlus /> Invite team member
+              </Link>
+            </Button>
+          )
+        }
+      />
       <Panel>
         <Table>
           <THead>

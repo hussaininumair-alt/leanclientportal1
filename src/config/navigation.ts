@@ -78,9 +78,9 @@ export const NAVIGATION: Record<Area, NavSection[]> = {
       ],
     },
     {
-      label: "Clients",
+      label: "Accounts",
       items: [
-        { label: "Organizations", href: "/admin/clients", icon: Building2, capability: "admin.clients.view" },
+        { label: "Clients", href: "/admin/clients", icon: Building2, capability: "admin.clients.view" },
         { label: "Users", href: "/admin/users", icon: UserRoundCog, capability: "admin.users.manage" },
       ],
     },

@@ -1,6 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ApprovalDecisionError, type ApprovalDecisionErrorCode, type WorkspaceRepository } from "@/lib/data/repository";
+import {
+  ApprovalDecisionError,
+  OnboardingError,
+  type ApprovalDecisionErrorCode,
+  type OnboardingErrorCode,
+  type WorkspaceRepository,
+} from "@/lib/data/repository";
+import { inviteUserWithSupabase } from "@/lib/data/invitations";
 import type { Database } from "@/types/database";
 import type { MessageThread, UserProfile } from "@/types/domain";
 import * as map from "@/lib/data/mappers";
@@ -15,6 +22,23 @@ const DECISION_ERRORS: [RegExp, ApprovalDecisionErrorCode][] = [
   [/note is required/i, "note_required"],
   [/2000 characters/i, "note_too_long"],
 ];
+
+/** Map exceptions raised by the onboarding functions to codes and readable messages. */
+const ONBOARDING_ERRORS: [RegExp, OnboardingErrorCode, string][] = [
+  [/insufficient privilege/i, "forbidden", "You don't have permission to do that."],
+  [/client not found/i, "not_found", "That client no longer exists."],
+  [/code already in use/i, "code_taken", "That project code is already used. Choose another."],
+  [/between 2 and 1[24]0 characters/i, "invalid", "Enter a name between 2 and 120 characters."],
+  [/code must be/i, "invalid", "Project codes are 2 to 20 letters, numbers or hyphens."],
+  [/due date/i, "invalid", "The due date must be on or after the start date."],
+  [/account manager/i, "invalid", "The account manager must be an active member of the Lean System team."],
+  [/project team/i, "invalid", "The project lead and team must be active members of the Lean System team."],
+];
+
+function onboardingError(message: string): OnboardingError {
+  const hit = ONBOARDING_ERRORS.find(([re]) => re.test(message));
+  return hit ? new OnboardingError(hit[1], hit[2]) : new OnboardingError("unknown", "Something went wrong. Please try again.");
+}
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -95,6 +119,40 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
         throw new ApprovalDecisionError(code, error.message);
       }
       return map.approval(data as Database["public"]["Tables"]["approvals"]["Row"]);
+    },
+    async createOrganization(input) {
+      const { data, error } = await db.rpc("create_client_organization", {
+        org_name: input.name,
+        org_city: input.city,
+        org_segment: input.segment,
+        org_account_manager_id: input.accountManagerId,
+      });
+      if (error || !data) throw onboardingError(error?.message ?? "");
+      return map.organization(data);
+    },
+    async createProject(input) {
+      const { data, error } = await db.rpc("create_project", {
+        organization_id: input.organizationId,
+        project_name: input.name,
+        project_code: input.code,
+        service_line: input.serviceLine,
+        start_date: input.startDate,
+        due_date: input.dueDate,
+        description: input.description,
+        lead_id: input.leadId,
+        member_ids: input.memberIds,
+      });
+      if (error || !data) throw onboardingError(error?.message ?? "");
+      const lead = input.leadId ? [input.leadId] : [];
+      const members = [...new Set([...input.memberIds, ...lead])].map((user_id) => ({
+        project_id: data.id,
+        user_id,
+        added_at: data.created_at,
+      }));
+      return map.project(data, members);
+    },
+    async inviteUser(input) {
+      return inviteUserWithSupabase(viewer, input);
     },
     async listThreads() {
       const threads = unwrap(

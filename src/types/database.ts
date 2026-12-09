@@ -38,6 +38,8 @@ export type ProfileRow = {
   avatar_url: string | null;
   status: "active" | "invited" | "suspended";
   last_active_at: string | null;
+  invited_by: string | null;
+  invited_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -222,6 +224,25 @@ export type Database = {
         Returns: ApprovalRow;
       };
       current_role_name: { Args: Record<string, never>; Returns: AppRole };
+      create_client_organization: {
+        Args: { org_name: string; org_city?: string; org_segment?: OrganizationRow["segment"]; org_account_manager_id?: string | null };
+        Returns: OrganizationRow;
+      };
+      create_project: {
+        Args: {
+          organization_id: string;
+          project_name: string;
+          project_code: string;
+          service_line: ProjectRow["service_line"];
+          start_date: string;
+          due_date: string;
+          description?: string;
+          lead_id?: string | null;
+          member_ids?: string[];
+        };
+        Returns: ProjectRow;
+      };
+      accept_invitation: { Args: Record<string, never>; Returns: ProfileRow };
     };
     Enums: { app_role: AppRole };
     CompositeTypes: Record<string, never>;
