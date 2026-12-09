@@ -21,8 +21,11 @@ export interface Session {
 
 /**
  * Resolve the current session once per request.
- * Supabase mode verifies the JWT with getUser() (never trusts the cookie
- * payload alone) and loads the profile under RLS.
+ * Supabase mode verifies the access token with getClaims(): the project
+ * signs tokens with asymmetric keys, so the signature is checked locally
+ * against the cached public keys (no Auth round trip per request). The
+ * cookie payload is never trusted unverified. The profile is then loaded
+ * under RLS and must be active, so deactivating someone takes effect at once.
  */
 export const getSession = cache(async (): Promise<Session | null> => {
   if (isDemoMode) {
@@ -37,9 +40,10 @@ export const getSession = cache(async (): Promise<Session | null> => {
   }
 
   const db = await createSupabaseServerClient();
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) return null;
-  const { data: row } = await db.from("profiles").select("*").eq("id", auth.user.id).maybeSingle();
+  const { data: auth } = await db.auth.getClaims();
+  const userId = auth?.claims.sub;
+  if (!userId) return null;
+  const { data: row } = await db.from("profiles").select("*").eq("id", userId).maybeSingle();
   if (!row || row.status !== "active") return null;
   const user = map.profile(row);
   const repo = createSupabaseRepository(db, user);

@@ -44,17 +44,18 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
     async listProjects(filter) {
       let q = db.from("projects").select("*").order("due_date");
       if (filter?.organizationId) q = q.eq("organization_id", filter.organizationId);
-      const rows = unwrap(await q);
-      const members = rows.length
-        ? unwrap(await db.from("project_members").select("*").in("project_id", rows.map((r) => r.id)))
-        : [];
-      return rows.map((r) => map.project(r, members));
+      // One round trip: RLS limits project_members to projects this user can see.
+      const [projectRes, memberRes] = await Promise.all([q, db.from("project_members").select("*")]);
+      const members = unwrap(memberRes);
+      return unwrap(projectRes).map((r) => map.project(r, members));
     },
     async getProject(id) {
-      const row = unwrap(await db.from("projects").select("*").eq("id", id).maybeSingle());
-      if (!row) return null;
-      const members = unwrap(await db.from("project_members").select("*").eq("project_id", id));
-      return map.project(row, members);
+      const [projectRes, memberRes] = await Promise.all([
+        db.from("projects").select("*").eq("id", id).maybeSingle(),
+        db.from("project_members").select("*").eq("project_id", id),
+      ]);
+      const row = unwrap(projectRes);
+      return row ? map.project(row, unwrap(memberRes)) : null;
     },
     async listMilestones(filter) {
       let q = db.from("milestones").select("*").order("position");

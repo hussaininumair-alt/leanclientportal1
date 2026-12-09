@@ -43,8 +43,10 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  const { data } = await supabase.auth.getUser();
-  if (isProtected && !data.user) return toLogin();
+  // getClaims refreshes an expired session (writing the new cookies) and verifies
+  // the token signature locally with the project's cached public keys.
+  const { data } = await supabase.auth.getClaims();
+  if (isProtected && !data?.claims.sub) return toLogin();
   return response;
 }
 
