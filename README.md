@@ -19,8 +19,10 @@ Done:
 - Supabase schema with Row Level Security, storage policies, the approval RPC and the Realtime publication
 - Auth flow (Supabase password sign-in) and route protection
 
+Live:
+- **Approvals.** Client Admins approve or request changes (a note is required) from Approvals and the client Overview. A Server Action runs `public.decide_approval()`, which checks role, organization and state, updates the deliverable, writes the activity log and notifies the requester and the project lead. Client Members see the approvals read-only.
+
 Not done yet. These controls are visible but **disabled** on purpose:
-- Approve / request changes (wired to `public.decide_approval()` next)
 - File upload and download (Supabase Storage signed URLs)
 - Sending messages (Realtime)
 - Creating projects and organizations, inviting users, saving settings
@@ -41,7 +43,7 @@ In demo mode the sign-in page lists sample personas (client admin, client member
 |---|---|
 | Project | `lean-workspace` (ref `vlrmdlzxuwilaavviilo`), organization "lean Org", region `ap-south-1` (Mumbai) |
 | URL | `https://vlrmdlzxuwilaavviilo.supabase.co` |
-| Migrations applied | `20261209000000_initial_schema`, `20261209000100_private_auth_helpers` |
+| Migrations applied | `20261209000000_initial_schema`, `20261209000100_private_auth_helpers`, `20261209000200_approval_decision_notifications` |
 
 To use it, set `LEAN_DATA_SOURCE=supabase` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Copy the publishable key from Dashboard → Project Settings → API Keys. It is safe to expose.
 

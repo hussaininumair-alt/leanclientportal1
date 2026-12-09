@@ -1,7 +1,7 @@
 import "server-only";
 import * as fx from "@/demo/fixtures";
 import { isClientRole } from "@/lib/auth/permissions";
-import type { WorkspaceRepository } from "@/lib/data/repository";
+import { ApprovalDecisionError, NOTE_MAX_LENGTH, type WorkspaceRepository } from "@/lib/data/repository";
 import type { UserProfile } from "@/types/domain";
 
 const byDateDesc = <T,>(key: keyof T) => (a: T, b: T) => String(b[key]).localeCompare(String(a[key]));
@@ -86,6 +86,46 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       return fx.files
         .filter((f) => projectIds.has(f.projectId) && (!filter?.projectId || f.projectId === filter.projectId))
         .sort(byDateDesc("uploadedAt"));
+    },
+    async decideApproval({ approvalId, decision, note }) {
+      // Mirrors public.decide_approval(). Demo state lives in server memory
+      // and resets when the server restarts.
+      const clean = note?.trim() || null;
+      if (viewer.role !== "client_admin") throw new ApprovalDecisionError("forbidden");
+      if (clean && clean.length > NOTE_MAX_LENGTH) throw new ApprovalDecisionError("note_too_long");
+      const a = fx.approvals.find((x) => x.id === approvalId);
+      if (!a || !projectIds.has(a.projectId)) throw new ApprovalDecisionError("not_found");
+      if (a.status !== "pending") throw new ApprovalDecisionError("already_decided");
+      if (decision === "changes_requested" && !clean) throw new ApprovalDecisionError("note_required");
+
+      const at = new Date().toISOString();
+      Object.assign(a, { status: decision, decidedById: viewer.id, decidedAt: at, decisionNote: clean });
+      const d = fx.deliverables.find((x) => x.id === a.deliverableId);
+      if (d) Object.assign(d, { status: decision === "approved" ? "approved" : "changes_requested", updatedAt: at });
+
+      const project = fx.projects.find((p) => p.id === a.projectId)!;
+      fx.activity.push({
+        id: `act_${Date.now()}`,
+        organizationId: project.organizationId,
+        projectId: project.id,
+        actorId: viewer.id,
+        verb: decision === "approved" ? "approved" : "requested changes on",
+        targetLabel: a.title,
+        createdAt: at,
+      });
+      for (const userId of new Set([a.requestedById, project.leadId].filter((x): x is string => !!x))) {
+        fx.notifications.push({
+          id: `ntf_${Date.now()}_${userId}`,
+          userId,
+          kind: "approval_decided",
+          title: decision === "approved" ? "Approved" : "Changes requested",
+          body: `${viewer.fullName} on ${a.title}`,
+          href: "/admin/approvals",
+          createdAt: at,
+          readAt: null,
+        });
+      }
+      return { ...a };
     },
     async listThreads() {
       return fx.threads.filter((t) => canSeeOrg(t.organizationId)).sort(byDateDesc("lastMessageAt"));

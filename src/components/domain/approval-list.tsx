@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { CircleCheckBig, Lock } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { ApprovalDecision } from "@/components/domain/approval-decision";
 import { EmptyState } from "@/components/shared/states";
 import { APPROVAL_STATUS, StatusBadge } from "@/components/shared/status";
 import { DueDate } from "@/components/shared/due-date";
 import { formatRelative } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Approval, Project, UserProfile } from "@/types/domain";
 
 export function ApprovalList({
@@ -15,6 +16,7 @@ export function ApprovalList({
   canDecide,
   projectHrefBase,
   lockedLabel = "Your admin decides",
+  highlightId,
 }: {
   approvals: Approval[];
   people: Map<string, UserProfile>;
@@ -23,6 +25,8 @@ export function ApprovalList({
   canDecide: boolean;
   projectHrefBase: string;
   lockedLabel?: string;
+  /** Briefly emphasise the item just decided */
+  highlightId?: string;
 }) {
   if (!approvals.length) {
     return <EmptyState icon={CircleCheckBig} title="You're all caught up" description="Nothing is waiting for a decision." />;
@@ -34,7 +38,7 @@ export function ApprovalList({
         const decider = a.decidedById ? people.get(a.decidedById) : undefined;
         const project = projects.get(a.projectId);
         return (
-          <li key={a.id} className="px-4 py-4">
+          <li key={a.id} id={`approval-${a.id}`} className={cn("px-4 py-4", a.id === highlightId && "bg-success-soft/40")}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -67,15 +71,7 @@ export function ApprovalList({
                 <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
                   <DueDate date={a.dueDate} icon />
                   {canDecide ? (
-                    <div className="flex gap-2">
-                      {/* Wired to public.decide_approval() in the next phase */}
-                      <Button size="sm" variant="secondary" disabled title="Available once approvals go live">
-                        Request changes
-                      </Button>
-                      <Button size="sm" variant="primary" disabled title="Available once approvals go live">
-                        Approve
-                      </Button>
-                    </div>
+                    <ApprovalDecision approvalId={a.id} title={a.title} />
                   ) : (
                     <span className="inline-flex items-center gap-1 text-2xs text-fg-subtle">
                       <Lock className="size-3" /> {lockedLabel}

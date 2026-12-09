@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Info } from "lucide-react";
+import { CircleCheckBig, Info, MessageSquareWarning } from "lucide-react";
 import { requireArea } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { indexById } from "@/lib/data/lookup";
@@ -11,18 +11,34 @@ import { Notice } from "@/components/shared/states";
 
 export const metadata: Metadata = { title: "Approvals" };
 
-export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const { view } = await searchParams;
+export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<{ view?: string; decided?: string }> }) {
+  const { view, decided: decidedId } = await searchParams;
   const { user, repo } = await requireArea("workspace");
   const [approvals, projects, people] = await Promise.all([repo.listApprovals(), repo.listProjects(), repo.listUsers()]);
   const pending = approvals.filter((a) => a.status === "pending");
   const decided = approvals.filter((a) => a.status !== "pending");
   const current = view === "decided" ? "decided" : "pending";
   const canDecide = can(user.role, "workspace.approve");
+  const justDecided = decidedId ? decided.find((a) => a.id === decidedId && a.decidedById === user.id) : undefined;
 
   return (
     <>
       <PageHeader title="Approvals" description="Review work and give a clear decision so delivery can continue." />
+      {justDecided && (
+        <div className="mb-4">
+          <Notice tone={justDecided.status === "approved" ? "success" : "warning"} icon={justDecided.status === "approved" ? CircleCheckBig : MessageSquareWarning}>
+            {justDecided.status === "approved" ? (
+              <>
+                <span className="font-medium">Approved “{justDecided.title}”.</span> Lean System has been notified and will proceed.
+              </>
+            ) : (
+              <>
+                <span className="font-medium">Changes requested on “{justDecided.title}”.</span> Lean System has been notified and will send a revised version.
+              </>
+            )}
+          </Notice>
+        </div>
+      )}
       {!canDecide && (
         <div className="mb-4">
           <Notice icon={Info}>Approvals are decided by your organization&apos;s admin. You can review everything here.</Notice>
@@ -43,8 +59,10 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           projects={indexById(projects)}
           canDecide={canDecide}
           projectHrefBase="/workspace/projects"
+          highlightId={justDecided?.id}
         />
       </Panel>
     </>
   );
 }
+

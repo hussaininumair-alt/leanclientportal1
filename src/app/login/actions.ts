@@ -28,7 +28,15 @@ export async function signInWithPassword(_: SignInState, form: FormData): Promis
 
   const db = await createSupabaseServerClient();
   const { data, error } = await db.auth.signInWithPassword(parsed.data);
-  if (error || !data.user) return { error: "Email or password is incorrect." };
+  if (error) {
+    // Only genuine credential failures get the credential message; anything
+    // else (network, outage, rate limit) must not look like a wrong password.
+    if (error.code === "invalid_credentials" || error.status === 400) return { error: "Email or password is incorrect." };
+    if (error.status === 429) return { error: "Too many attempts. Wait a minute and try again." };
+    console.error("signInWithPassword failed", error);
+    return { error: "We couldn't reach the sign-in service. Please try again shortly." };
+  }
+  if (!data.user) return { error: "Email or password is incorrect." };
 
   const { data: profile } = await db.from("profiles").select("role,status").eq("id", data.user.id).maybeSingle();
   if (!profile || profile.status !== "active") {

@@ -1,11 +1,20 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { WorkspaceRepository } from "@/lib/data/repository";
+import { ApprovalDecisionError, type ApprovalDecisionErrorCode, type WorkspaceRepository } from "@/lib/data/repository";
 import type { Database } from "@/types/database";
 import type { MessageThread, UserProfile } from "@/types/domain";
 import * as map from "@/lib/data/mappers";
 
 type Client = SupabaseClient<Database>;
+
+/** Map exceptions raised by public.decide_approval() to stable codes. */
+const DECISION_ERRORS: [RegExp, ApprovalDecisionErrorCode][] = [
+  [/only client admins/i, "forbidden"],
+  [/approval not found/i, "not_found"],
+  [/already decided/i, "already_decided"],
+  [/note is required/i, "note_required"],
+  [/2000 characters/i, "note_too_long"],
+];
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -73,6 +82,18 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
       let q = db.from("files").select("*").order("uploaded_at", { ascending: false });
       if (filter?.projectId) q = q.eq("project_id", filter.projectId);
       return unwrap(await q).map(map.file);
+    },
+    async decideApproval({ approvalId, decision, note }) {
+      const { data, error } = await db.rpc("decide_approval", {
+        approval_id: approvalId,
+        decision,
+        note: note ?? null,
+      });
+      if (error) {
+        const code = DECISION_ERRORS.find(([re]) => re.test(error.message))?.[1] ?? "unknown";
+        throw new ApprovalDecisionError(code, error.message);
+      }
+      return map.approval(data as Database["public"]["Tables"]["approvals"]["Row"]);
     },
     async listThreads() {
       const threads = unwrap(
