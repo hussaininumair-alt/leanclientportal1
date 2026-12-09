@@ -56,7 +56,7 @@ export function ApprovalList({
                 </div>
                 <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-fg-secondary">{a.summary}</p>
                 {a.decisionNote && (
-                  <div className="mt-3 flex max-w-3xl gap-2.5 rounded-md border border-line bg-surface-subtle p-3">
+                  <div className="mt-3 flex max-w-3xl gap-2.5 rounded-xl border border-line bg-surface-subtle p-3">
                     {decider && <Avatar name={decider.fullName} size="xs" className="mt-px" />}
                     <div className="text-xs">
                       <div className="font-medium text-fg">

@@ -2,13 +2,13 @@ import { cn, initials } from "@/lib/utils";
 
 /** Deterministic, muted avatar colours. */
 const PALETTE = [
-  "bg-[#e0e7ff] text-[#3730a3]",
-  "bg-[#dcfce7] text-[#166534]",
-  "bg-[#fef3c7] text-[#92400e]",
-  "bg-[#fce7f3] text-[#9d174d]",
-  "bg-[#e0f2fe] text-[#075985]",
-  "bg-[#ede9fe] text-[#5b21b6]",
-  "bg-[#f1f5f9] text-[#334155]",
+  "bg-paper-2 text-ink",
+  "bg-ink text-paper",
+  "bg-accent-soft text-accent-hover",
+  "bg-success-soft text-success",
+  "bg-warning-soft text-warning",
+  "bg-violet-soft text-violet",
+  "bg-line text-fg-secondary",
 ];
 
 function hash(s: string) {
@@ -35,7 +35,7 @@ export function Avatar({
   size?: keyof typeof SIZES;
   className?: string;
 }) {
-  const base = cn("inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold", SIZES[size], className);
+  const base = cn("inline-flex shrink-0 select-none items-center justify-center rounded-full font-medium", SIZES[size], className);
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt={name} className={cn(base, "object-cover")} />;

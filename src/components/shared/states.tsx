@@ -18,11 +18,11 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 text-center", compact ? "py-8" : "py-16", className)}>
-      <div className="mb-3 flex size-9 items-center justify-center rounded-lg border border-line bg-surface-subtle text-fg-muted">
+      <div className="mb-3 flex size-10 items-center justify-center rounded-full border border-line bg-surface-subtle text-fg-muted">
         <Icon className="size-4" strokeWidth={1.75} />
       </div>
-      <p className="text-[13px] font-medium text-fg">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-xs text-fg-muted">{description}</p>}
+      <p className="text-sm font-medium text-fg">{title}</p>
+      {description && <p className="mt-1 max-w-sm text-[13px] text-fg-muted">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -38,8 +38,8 @@ export function ErrorState({
   action?: React.ReactNode;
 }) {
   return (
-    <div role="alert" className="flex flex-col items-center justify-center rounded-lg border border-line bg-surface px-6 py-16 text-center">
-      <div className="mb-3 flex size-9 items-center justify-center rounded-lg bg-danger-soft text-danger">
+    <div role="alert" className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface px-6 py-16 text-center">
+      <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-danger-soft text-danger">
         <AlertTriangle className="size-4" />
       </div>
       <p className="text-[13px] font-medium text-fg">{title}</p>
@@ -59,12 +59,12 @@ export function Notice({
   icon?: LucideIcon;
 }) {
   const styles = {
-    info: "border-[#d6defa] bg-info-soft text-[#24409f]",
-    success: "border-[#c5e6d6] bg-success-soft text-success",
-    warning: "border-[#f1dfc2] bg-warning-soft text-warning",
+    info: "border-line bg-surface text-fg-secondary",
+    success: "border-success/20 bg-success-soft text-success",
+    warning: "border-warning/20 bg-warning-soft text-warning",
   }[tone];
   return (
-    <div className={cn("flex items-start gap-2 rounded-md border px-3 py-2 text-xs", styles)}>
+    <div className={cn("flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[13px]", styles)}>
       {Icon && <Icon className="mt-px size-3.5 shrink-0" />}
       <div>{children}</div>
     </div>

@@ -5,7 +5,7 @@ import { isDemoMode } from "@/lib/env";
 import { getSession } from "@/lib/auth/session";
 import { homePathFor, isInternalRole, ROLE_LABELS } from "@/lib/auth/permissions";
 import { Avatar } from "@/components/ui/avatar";
-import { LogoMark } from "@/components/layout/logo";
+import { Wordmark } from "@/components/layout/logo";
 import { LoginForm } from "./login-form";
 import { signInAsDemoPersona } from "./actions";
 
@@ -20,35 +20,32 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const personas = isDemoMode ? (await import("@/lib/data/demo-repository")).listDemoPersonas() : [];
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      {/* Brand panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-10 text-sidebar-fg lg:flex">
-        <div className="flex items-center gap-2.5">
-          <LogoMark />
-          <span className="text-sm font-semibold text-white">Lean Workspace</span>
-        </div>
-        <div className="max-w-md">
-          <p className="text-[26px] font-semibold leading-tight tracking-tight text-white">
-            Every project, approval and conversation — in one place.
+    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      {/* Brand panel: ink, the only dark surface */}
+      <aside className="hidden flex-col justify-between bg-ink p-12 text-paper lg:flex">
+        <Wordmark className="self-start" />
+        <div className="max-w-xl">
+          <p className="text-[40px] font-medium leading-[1.04] tracking-[-0.035em]">
+            Every project and approval,
+            <br />
+            <span className="text-faint">in one </span>
+            <span className="serif-accent text-[44px]">place.</span>
           </p>
-          <p className="mt-3 text-sm text-sidebar-fg-muted">
-            The private workspace for Lean System clients and the team delivering their growth systems.
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-faint">
+            The private workspace for Lean System clients and the team running their ads, pages and follow-up.
           </p>
         </div>
-        <p className="text-xs text-sidebar-fg-muted">© {new Date().getFullYear()} Lean System</p>
-        {/* subtle grid texture */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_70%_40%,black,transparent_70%)]" />
+        <p className="text-xs text-faint">© {new Date().getFullYear()} Lean System</p>
       </aside>
 
       {/* Form */}
-      <main className="flex items-center justify-center bg-surface px-6 py-12">
+      <main className="flex items-center justify-center bg-paper px-6 py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <LogoMark onDark={false} />
-            <span className="text-sm font-semibold">Lean Workspace</span>
+          <div className="mb-10 lg:hidden">
+            <Wordmark className="text-ink" />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
-          <p className="mt-1 text-[13px] text-fg-muted">Use the email address your Lean System invitation was sent to.</p>
+          <h1 className="text-[32px] font-medium leading-tight tracking-[-0.025em]">Sign in</h1>
+          <p className="mt-2 text-[15px] text-fg-secondary">Use the email address your Lean System invitation was sent to.</p>
 
           <div className="mt-7">
             <LoginForm next={next ?? ""} disabled={isDemoMode} />
@@ -56,11 +53,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
           {isDemoMode && (
             <div className="mt-8">
-              <div className="mb-3 flex items-center gap-2 text-xs font-medium text-[#7a4a0b]">
+              <div className="mb-3 flex items-center gap-2 text-xs font-medium text-warning">
                 <FlaskConical className="size-3.5" />
                 Demonstration mode — continue as a sample user
               </div>
-              <ul className="overflow-hidden rounded-lg border border-line">
+              <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
                 {personas.map((p) => (
                   <li key={p.id} className="border-b border-line-subtle last:border-0">
                     <form action={signInAsDemoPersona}>

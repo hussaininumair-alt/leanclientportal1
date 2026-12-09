@@ -18,7 +18,7 @@ export function SheetContent({
 }: React.ComponentProps<typeof Primitive.Content> & { side?: "left" | "right" }) {
   return (
     <Primitive.Portal>
-      <Primitive.Overlay className="fixed inset-0 z-50 bg-navy-950/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+      <Primitive.Overlay className="fixed inset-0 z-50 bg-ink/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <Primitive.Content
         className={cn(
           "fixed inset-y-0 z-50 flex w-72 max-w-[85vw] flex-col shadow-lg outline-none",

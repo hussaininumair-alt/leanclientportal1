@@ -9,7 +9,7 @@ import { signInWithPassword, type SignInState } from "./actions";
 export function LoginForm({ next, disabled }: { next: string; disabled: boolean }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(signInWithPassword, { error: null });
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form action={action} className="space-y-5" noValidate>
       <input type="hidden" name="next" value={next} />
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
@@ -23,7 +23,7 @@ export function LoginForm({ next, disabled }: { next: string; disabled: boolean 
         <Input id="password" name="password" type="password" autoComplete="current-password" required disabled={disabled} aria-invalid={!!state.error} />
       </div>
       {state.error && (
-        <p role="alert" className="rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">
           {state.error}
         </p>
       )}

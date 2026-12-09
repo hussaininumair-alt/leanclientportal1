@@ -70,7 +70,7 @@ export function Timeline({
                 <Link href={`${hrefBase}/${p.id}`} className="block truncate text-[13px] font-medium text-fg hover:underline">
                   {p.name}
                 </Link>
-                <div className="font-mono text-2xs text-fg-subtle">{p.code}</div>
+                <div className="tabular text-2xs text-fg-subtle">{p.code}</div>
               </div>
               <div className="relative py-2">
                 {months.map((m) => (

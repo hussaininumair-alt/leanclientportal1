@@ -12,6 +12,8 @@ Both interfaces share one backend: Supabase Postgres, Auth, Storage and Realtime
 
 ## Status: Phase 1 (foundation)
 
+Brand: Lean System brand kit v1 (paper, ink, Lean orange; Geist with an Instrument Serif accent word; the LEAN wordmark). Tokens live in `src/app/globals.css`; logos in `public/brand` and `src/components/layout/logo.tsx`.
+
 Done:
 - Architecture, folder structure, typed domain model and repository layer
 - Design tokens, UI primitives and responsive app shell for both interfaces

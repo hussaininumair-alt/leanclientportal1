@@ -15,16 +15,16 @@ export function TBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />;
 }
 export function TR({ className, ...props }: React.ComponentProps<"tr">) {
-  return <tr className={cn("border-b border-line-subtle transition-colors hover:bg-surface-subtle", className)} {...props} />;
+  return <tr className={cn("border-b border-line-subtle transition-colors hover:bg-surface-hover", className)} {...props} />;
 }
 export function TH({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
-      className={cn("h-9 whitespace-nowrap px-3 text-left align-middle text-2xs font-medium uppercase tracking-wide text-fg-muted first:pl-4 last:pr-4", className)}
+      className={cn("h-10 whitespace-nowrap px-3 text-left align-middle text-xs font-normal text-fg-muted first:pl-5 last:pr-5", className)}
       {...props}
     />
   );
 }
 export function TD({ className, ...props }: React.ComponentProps<"td">) {
-  return <td className={cn("h-11 px-3 align-middle text-fg-secondary first:pl-4 last:pr-4", className)} {...props} />;
+  return <td className={cn("h-12 px-3 align-middle text-fg-secondary first:pl-5 last:pr-5", className)} {...props} />;
 }

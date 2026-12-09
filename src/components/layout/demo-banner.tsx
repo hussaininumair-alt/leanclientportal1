@@ -6,7 +6,7 @@ import type { UserProfile } from "@/types/domain";
 /** Always visible in demo mode so demonstration data is never mistaken for live data. */
 export function DemoBanner({ user }: { user: UserProfile }) {
   return (
-    <div className="flex items-center gap-2 border-b border-[#f1dfc2] bg-[#fdf8ef] px-4 py-1.5 text-xs text-[#7a4a0b] lg:px-6">
+    <div className="flex items-center gap-2 border-b border-warning/20 bg-warning-soft px-4 py-1.5 text-xs text-warning lg:px-8">
       <FlaskConical className="size-3.5 shrink-0" />
       <span className="truncate">
         <span className="font-medium">Demonstration data.</span> Viewing as {user.fullName} · {ROLE_LABELS[user.role]}

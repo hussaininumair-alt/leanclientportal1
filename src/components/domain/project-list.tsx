@@ -34,7 +34,7 @@ export function ProjectRows({
                 <div className="flex items-center gap-2">
                   <HealthDot health={p.health} />
                   <span className="truncate text-[13px] font-medium text-fg">{p.name}</span>
-                  <span className="hidden font-mono text-2xs text-fg-subtle sm:inline">{p.code}</span>
+                  <span className="hidden tabular text-2xs text-fg-subtle sm:inline">{p.code}</span>
                 </div>
                 <div className="mt-0.5 truncate pl-4 text-xs text-fg-muted">{SERVICE_LINE[p.serviceLine]}</div>
               </div>
@@ -88,7 +88,7 @@ export function ProjectTable({
               <Link href={`/admin/projects/${p.id}`} className="block truncate font-medium text-fg hover:underline">
                 {p.name}
               </Link>
-              <div className="truncate font-mono text-2xs text-fg-subtle">
+              <div className="truncate tabular text-2xs text-fg-subtle">
                 {p.code} · {SERVICE_LINE[p.serviceLine]}
               </div>
             </TD>

@@ -12,7 +12,7 @@ export function LinkTabs({
   className?: string;
 }) {
   return (
-    <nav className={cn("flex items-center gap-5 border-b border-line", className)} aria-label="Filters">
+    <nav className={cn("flex flex-wrap items-center gap-1.5", className)} aria-label="Filters">
       {items.map((t) => {
         const on = t.value === active;
         return (
@@ -21,13 +21,13 @@ export function LinkTabs({
             href={t.href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-[13px] font-medium transition-colors",
-              on ? "border-fg text-fg" : "border-transparent text-fg-muted hover:text-fg",
+              "flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
+              on ? "border-ink bg-ink text-paper" : "border-line bg-surface text-fg-secondary hover:border-line-strong hover:text-fg",
             )}
           >
             {t.label}
             {t.count !== undefined && (
-              <span className={cn("tabular rounded px-1 text-2xs", on ? "bg-fg text-white" : "bg-surface-muted text-fg-muted")}>
+              <span className={cn("tabular rounded-full px-1.5 text-2xs", on ? "bg-paper/15 text-paper" : "bg-paper-2 text-fg-muted")}>
                 {t.count}
               </span>
             )}

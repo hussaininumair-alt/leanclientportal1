@@ -1,43 +1,47 @@
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+export interface MetricItem {
+  label: string;
+  value: React.ReactNode;
+  hint?: React.ReactNode;
+  href?: string;
+  icon?: LucideIcon;
+  tone?: "default" | "warning" | "danger";
+}
+
 /**
- * A compact, quiet metric strip — deliberately not oversized "hero" stats.
+ * Overview figures as a row of framed cards. Values are real counts; the
+ * tone only colours the hint dot, so the numbers stay ink.
  */
-export function MetricStrip({
-  items,
-  className,
-}: {
-  items: { label: string; value: React.ReactNode; hint?: React.ReactNode; href?: string; tone?: "default" | "warning" | "danger" }[];
-  className?: string;
-}) {
+export function MetricStrip({ items, className }: { items: MetricItem[]; className?: string }) {
   return (
-    <div className={cn("grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface shadow-xs md:grid-cols-4", className)}>
-      {items.map((m, i) => {
+    <div className={cn("grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4", className)}>
+      {items.map((m) => {
+        const Icon = m.icon;
         const inner = (
           <>
-            <div className="text-xs text-fg-muted">{m.label}</div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span
-                className={cn(
-                  "tabular text-[22px] font-semibold leading-7 tracking-tight",
-                  m.tone === "danger" ? "text-danger" : m.tone === "warning" ? "text-warning" : "text-fg",
-                )}
-              >
-                {m.value}
-              </span>
-              {m.hint && <span className="truncate text-xs text-fg-muted">{m.hint}</span>}
+            <div className="flex items-center justify-between gap-2">
+              {Icon ? (
+                <span className="flex size-9 items-center justify-center rounded-full bg-paper-2 text-fg">
+                  <Icon className="size-4" strokeWidth={1.75} />
+                </span>
+              ) : (
+                <span />
+              )}
+              {m.tone && m.tone !== "default" && (
+                <span aria-hidden className={cn("size-2 rounded-full", m.tone === "danger" ? "bg-danger" : "bg-warning")} />
+              )}
             </div>
+            <div className="mt-5 text-[13px] text-fg-muted">{m.label}</div>
+            <div className="tabular mt-1 truncate text-[26px] font-medium leading-8 tracking-[-0.025em] text-fg">{m.value}</div>
+            {m.hint && <div className="mt-1 truncate text-xs text-fg-muted">{m.hint}</div>}
           </>
         );
-        const cls = cn(
-          "block px-4 py-3.5",
-          i % 2 === 1 && "border-l border-line",
-          i >= 2 && "border-t border-line md:border-t-0",
-          i % 4 !== 0 && "md:border-l md:border-line",
-        );
+        const cls = "block min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5";
         return m.href ? (
-          <Link key={m.label} href={m.href} className={cn(cls, "transition-colors hover:bg-surface-subtle")}>
+          <Link key={m.label} href={m.href} className={cn(cls, "transition-colors hover:border-line-strong hover:bg-surface-hover")}>
             {inner}
           </Link>
         ) : (

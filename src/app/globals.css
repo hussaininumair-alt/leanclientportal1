@@ -2,9 +2,87 @@
 @import "tw-animate-css";
 
 /*
- * Lean Workspace — design tokens
- * ------------------------------------------------------------------
- * Raw palette lives in :root as CSS variables; @theme inline maps
+ * Lean System brand (brand kit v1): warm paper, black ink, one orange
+ * accent, hairline rules. Component code uses the semantic names below,
+ * never raw hex values.
+ */
+:root {
+  /* Brand palette (colors/tokens.json) */
+  --paper: #f6f5f1;
+  --paper-2: #eeece6;
+  --card: #fbfaf8;
+  --ink: #141412;
+  --ink-2: #3d3c38;
+  --muted: #75736c;
+  --faint: #a6a39b;
+  --brand-line: #dedbd3;
+  --brand-accent: #f2641c;
+  --brand-accent-dark: #d4520e;
+
+  /* Surfaces: the app canvas is paper-2 so cards (card) read as framed objects */
+  --background: var(--paper-2);
+  --surface: var(--card);
+  --surface-subtle: var(--paper);
+  --surface-muted: var(--paper-2);
+  --surface-hover: #f2f0eb;
+
+  /* Text */
+  --fg: var(--ink);
+  --fg-secondary: var(--ink-2);
+  --fg-muted: var(--muted);
+  --fg-subtle: var(--faint);
+
+  /* Lines */
+  --line: var(--brand-line);
+  --line-strong: #cbc7bd;
+  --line-subtle: #e9e6df;
+
+  /* Accent: Lean orange, used sparingly (active nav, focus, primary hover, one serif word) */
+  --accent: var(--brand-accent);
+  --accent-hover: var(--brand-accent-dark);
+  --accent-soft: #fceee6;
+  --accent-fg: #ffffff;
+
+  /* Primary action: ink, hover to orange */
+  --primary: var(--ink);
+  --primary-hover: var(--brand-accent);
+  --primary-fg: var(--paper);
+
+  /* Status: warm, muted, legible on card */
+  --success: #2c7049;
+  --success-soft: #e5efe7;
+  --warning: #9a5a06;
+  --warning-soft: #f7ecd8;
+  --danger: #b4361a;
+  --danger-soft: #f8e4dd;
+  --info: var(--brand-accent-dark);
+  --info-soft: #fceee6;
+  --neutral: var(--ink-2);
+  --neutral-soft: var(--paper-2);
+  --violet: #5f4a8b;
+  --violet-soft: #eeeaf4;
+
+  /* Sidebar: ink */
+  --sidebar: var(--ink);
+  --sidebar-hover: #23231f;
+  --sidebar-active: var(--paper);
+  --sidebar-border: #2a2a26;
+  --sidebar-fg: #d9d6ce;
+  --sidebar-fg-muted: var(--faint);
+  --sidebar-fg-active: var(--ink);
+
+  --ring: color-mix(in srgb, var(--brand-accent) 55%, transparent);
+
+  /* Shape: pills for controls, 16px for frames. Pages carry no shadows;
+     shadow-md/lg exist only for floating menus and sheets. */
+  --radius: 8px;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 8px 24px -8px rgb(20 20 18 / 0.14), 0 2px 6px -2px rgb(20 20 18 / 0.06);
+  --shadow-lg: 0 16px 40px -12px rgb(20 20 18 / 0.22), 0 4px 10px -4px rgb(20 20 18 / 0.08);
+}
+
+@theme inline maps
  * them to Tailwind utilities (bg-surface, text-fg-muted, border-line…).
  * Components must use semantic tokens, never raw hex values.
  */
@@ -85,7 +163,7 @@
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
 
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -132,19 +210,17 @@
   --color-sidebar-fg-muted: var(--sidebar-fg-muted);
   --color-sidebar-fg-active: var(--sidebar-fg-active);
 
-  --color-navy-950: var(--navy-950);
-  --color-navy-900: var(--navy-900);
-  --color-navy-800: var(--navy-800);
-  --color-navy-700: var(--navy-700);
-  --color-navy-400: var(--navy-400);
-  --color-navy-200: var(--navy-200);
 
   --color-ring: var(--ring);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
 
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: 16px;
 
   --shadow-xs: var(--shadow-xs);
   --shadow-sm: var(--shadow-sm);
@@ -166,7 +242,6 @@
   }
   body {
     @apply bg-background text-fg font-sans text-sm;
-    font-feature-settings: "cv11", "ss01";
   }
   ::selection {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -184,4 +259,22 @@
 @utility scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
+}
+
+/* The single serif accent word in a headline (brand: at most one per page). */
+@utility serif-accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

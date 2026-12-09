@@ -51,7 +51,7 @@ export async function ProjectDetail({
       </Link>
       <PageHeader
         eyebrow={
-          <span className="font-mono">
+          <span className="tabular">
             {project.code}
             {audience === "internal" && organization ? ` · ${organization.name}` : ""}
           </span>
@@ -67,7 +67,7 @@ export async function ProjectDetail({
       />
 
       {/* Facts row */}
-      <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line text-[13px] shadow-xs md:grid-cols-5">
+      <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-[13px] md:grid-cols-5">
         {(
           [
             { label: "Service", value: SERVICE_LINE[project.serviceLine] },

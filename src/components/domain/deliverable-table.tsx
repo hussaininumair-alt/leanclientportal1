@@ -40,7 +40,7 @@ export function DeliverableTable({
             <TD>
               <StatusBadge meta={DELIVERABLE_STATUS[d.status]} />
             </TD>
-            <TD className="tabular text-right font-mono text-xs text-fg-muted">v{d.version}</TD>
+            <TD className="tabular text-right tabular text-xs text-fg-muted">v{d.version}</TD>
             <TD className="text-right">
               <DueDate date={["approved", "delivered"].includes(d.status) ? null : d.dueDate} />
             </TD>

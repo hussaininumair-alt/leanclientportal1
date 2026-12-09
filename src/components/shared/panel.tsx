@@ -19,15 +19,15 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("overflow-hidden rounded-lg border border-line bg-surface shadow-xs", className)}>
+    <section className={cn("overflow-hidden rounded-2xl border border-line bg-surface", className)}>
       {(title || action) && (
-        <header className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+        <header className="flex min-h-14 items-center justify-between gap-3 border-b border-line-subtle px-5 py-3">
           <div className="min-w-0">
-            {title && <h2 className="text-[13px] font-semibold text-fg">{title}</h2>}
+            {title && <h2 className="text-[15px] font-medium tracking-[-0.01em] text-fg">{title}</h2>}
             {description && <p className="text-xs text-fg-muted">{description}</p>}
           </div>
           {action && typeof action === "object" && "href" in action ? (
-            <Link href={action.href} className="group flex shrink-0 items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg">
+            <Link href={action.href} className="group flex shrink-0 items-center gap-1 rounded-full border border-line px-3 py-1 text-xs font-medium text-fg-secondary transition-colors hover:border-fg hover:text-fg">
               {action.label}
               <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
             </Link>

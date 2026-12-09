@@ -49,7 +49,7 @@ export function ApprovalDecision({ approvalId, title }: { approvalId: string; ti
       onKeyDown={(e) => {
         if (e.key === "Escape" && !pending) setMode("idle");
       }}
-      className="w-full rounded-lg border border-line bg-surface-subtle p-3 lg:w-80"
+      className="w-full rounded-2xl border border-line bg-surface-subtle p-3.5 lg:w-80"
       aria-label={changes ? `Request changes on ${title}` : `Approve ${title}`}
     >
       <input type="hidden" name="approvalId" value={approvalId} />
