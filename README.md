@@ -62,7 +62,7 @@ To use it, set `LEAN_DATA_SOURCE=supabase` with `NEXT_PUBLIC_SUPABASE_URL` and `
 
 To regenerate types after a schema change, run `npx supabase gen types typescript --project-id vlrmdlzxuwilaavviilo`. The app's row types in `src/types/database.ts` currently match the live schema.
 
-The app **refuses to start** with `LEAN_DATA_SOURCE=demo` on the Vercel production environment.
+The app **refuses to start** with `LEAN_DATA_SOURCE=demo` on the Vercel production environment. If the variable is unset there, production defaults to `supabase`; the build then fails with a message naming any missing Supabase variable.
 
 ## Architecture
 

@@ -19,7 +19,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   };
 
-  if ((process.env.LEAN_DATA_SOURCE ?? "demo") === "demo") {
+  // Must match src/lib/env.ts: production defaults to Supabase, elsewhere to demo.
+  const dataSource =
+    (process.env.LEAN_DATA_SOURCE?.trim().toLowerCase() || undefined) ??
+    (process.env.VERCEL_ENV === "production" ? "supabase" : "demo");
+  if (dataSource === "demo") {
     if (isProtected && !request.cookies.get("lean_demo_user")) return toLogin();
     return NextResponse.next();
   }
