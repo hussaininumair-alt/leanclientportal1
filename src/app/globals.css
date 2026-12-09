@@ -1,0 +1,187 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Lean Workspace — design tokens
+ * ------------------------------------------------------------------
+ * Raw palette lives in :root as CSS variables; @theme inline maps
+ * them to Tailwind utilities (bg-surface, text-fg-muted, border-line…).
+ * Components must use semantic tokens, never raw hex values.
+ */
+
+:root {
+  /* Navy scale — navigation and primary actions */
+  --navy-950: #070e1c;
+  --navy-900: #0b1628;
+  --navy-850: #101d33;
+  --navy-800: #16253f;
+  --navy-700: #22355a;
+  --navy-600: #33496f;
+  --navy-400: #7d8fae;
+  --navy-300: #a5b2c8;
+  --navy-200: #ccd5e3;
+
+  /* Surfaces */
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --surface-subtle: #f9fafb;
+  --surface-muted: #f1f3f6;
+  --surface-hover: #f4f5f8;
+
+  /* Text */
+  --fg: #0f172a;
+  --fg-secondary: #344054;
+  --fg-muted: #667085;
+  --fg-subtle: #98a2b3;
+
+  /* Lines */
+  --line: #e4e7ec;
+  --line-strong: #d0d5dd;
+  --line-subtle: #eef0f3;
+
+  /* Brand accent — used sparingly (focus, links, selected) */
+  --accent: #2f54d4;
+  --accent-hover: #2546bb;
+  --accent-soft: #eef2fd;
+  --accent-fg: #ffffff;
+
+  /* Primary action — deep navy */
+  --primary: var(--navy-900);
+  --primary-hover: var(--navy-800);
+  --primary-fg: #ffffff;
+
+  /* Status — muted, legible */
+  --success: #12805c;
+  --success-soft: #e8f5ef;
+  --warning: #b25e09;
+  --warning-soft: #fdf3e5;
+  --danger: #c4320a;
+  --danger-soft: #fdeeea;
+  --info: #2f54d4;
+  --info-soft: #eef2fd;
+  --neutral: #475467;
+  --neutral-soft: #f1f3f6;
+  --violet: #6941c6;
+  --violet-soft: #f3effc;
+
+  /* Sidebar */
+  --sidebar: var(--navy-900);
+  --sidebar-hover: var(--navy-850);
+  --sidebar-active: var(--navy-800);
+  --sidebar-border: #1b2a45;
+  --sidebar-fg: #c9d2e1;
+  --sidebar-fg-muted: #7d8fae;
+  --sidebar-fg-active: #ffffff;
+
+  --ring: color-mix(in srgb, var(--accent) 45%, transparent);
+
+  /* Shape & elevation — restrained */
+  --radius: 6px;
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-lg: 0 12px 32px -8px rgb(16 24 40 / 0.16), 0 4px 8px -4px rgb(16 24 40 / 0.06);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-fg: var(--fg);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-subtle: var(--line-subtle);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-fg-muted: var(--sidebar-fg-muted);
+  --color-sidebar-fg-active: var(--sidebar-fg-active);
+
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-navy-400: var(--navy-400);
+  --color-navy-200: var(--navy-200);
+
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-fg font-sans text-sm;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
