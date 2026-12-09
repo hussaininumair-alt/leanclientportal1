@@ -61,8 +61,11 @@ create table public.profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   -- Internal staff have no organization; client users must have one.
+  -- Enforced once active, so a dashboard invite (no metadata yet) can still
+  -- create the auth user; a super admin assigns role/org before activating.
   constraint profiles_org_matches_role check (
-    (role in ('super_admin', 'project_manager', 'team_member') and organization_id is null)
+    status <> 'active'
+    or (role in ('super_admin', 'project_manager', 'team_member') and organization_id is null)
     or (role in ('client_admin', 'client_member') and organization_id is not null)
   )
 );
@@ -255,18 +258,27 @@ begin
   end loop;
 end $$;
 
+-- ─── Utility: parse uuid without raising (used on storage paths) ────
+create or replace function public.try_uuid(value text) returns uuid
+language plpgsql immutable set search_path = '' as $$
+begin
+  return value::uuid;
+exception when invalid_text_representation then
+  return null;
+end $$;
+
 -- ─── Auth helper functions ──────────────────────────────────────────
 -- SECURITY DEFINER so policies can read profiles without recursion.
 -- search_path is pinned to prevent hijacking.
 
 create or replace function public.current_role_name() returns public.app_role
 language sql stable security definer set search_path = '' as $$
-  select role from public.profiles where id = auth.uid() and status = 'active'
+  select role from public.profiles where id = (select auth.uid()) and status = 'active'
 $$;
 
 create or replace function public.current_org_id() returns uuid
 language sql stable security definer set search_path = '' as $$
-  select organization_id from public.profiles where id = auth.uid() and status = 'active'
+  select organization_id from public.profiles where id = (select auth.uid()) and status = 'active'
 $$;
 
 create or replace function public.is_internal() returns boolean
@@ -292,7 +304,7 @@ language sql stable security definer set search_path = '' as $$
     or (public.current_role_name() = 'team_member' and exists (
       select 1 from public.projects p
       join public.project_members pm on pm.project_id = p.id
-      where p.organization_id = org and pm.user_id = auth.uid()
+      where p.organization_id = org and pm.user_id = (select auth.uid())
     ))
 $$;
 
@@ -304,7 +316,7 @@ language sql stable security definer set search_path = '' as $$
       public.is_manager()
       or (public.current_role_name() in ('client_admin', 'client_member') and p.organization_id = public.current_org_id())
       or (public.current_role_name() = 'team_member' and exists (
-        select 1 from public.project_members pm where pm.project_id = p.id and pm.user_id = auth.uid()
+        select 1 from public.project_members pm where pm.project_id = p.id and pm.user_id = (select auth.uid())
       ))
     )
   )
@@ -314,7 +326,7 @@ create or replace function public.can_work_on_project(pid uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.is_manager() or (
     public.current_role_name() = 'team_member'
-    and exists (select 1 from public.project_members pm where pm.project_id = pid and pm.user_id = auth.uid())
+    and exists (select 1 from public.project_members pm where pm.project_id = pid and pm.user_id = (select auth.uid()))
   )
 $$;
 
@@ -341,6 +353,12 @@ end $$;
 create trigger profiles_guard before update on public.profiles
   for each row execute function public.guard_profile_privileges();
 
+-- ─── Table privileges ───────────────────────────────────────────────
+-- Signed-in users get table-level access; RLS below decides which rows.
+-- Anonymous visitors get nothing.
+revoke all on all tables in schema public from anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
 -- ─── Enable RLS everywhere ──────────────────────────────────────────
 alter table public.organizations enable row level security;
 alter table public.profiles enable row level security;
@@ -366,7 +384,7 @@ create policy "orgs: super admin writes" on public.organizations for all to auth
 
 -- ─── Policies: profiles ─────────────────────────────────────────────
 create policy "profiles: read self" on public.profiles for select to authenticated
-  using (id = auth.uid());
+  using (id = (select auth.uid()));
 create policy "profiles: internal reads all" on public.profiles for select to authenticated
   using (public.is_internal());
 -- Clients can see colleagues in their org and the internal staff working on their projects.
@@ -381,7 +399,7 @@ create policy "profiles: client reads org + assigned staff" on public.profiles f
     )
   );
 create policy "profiles: update self" on public.profiles for update to authenticated
-  using (id = auth.uid()) with check (id = auth.uid());
+  using (id = (select auth.uid())) with check (id = (select auth.uid()));
 create policy "profiles: super admin manages" on public.profiles for all to authenticated
   using (public.is_super_admin()) with check (public.is_super_admin());
 
@@ -410,8 +428,8 @@ create policy "tasks: client read visible only" on public.tasks for select to au
 create policy "tasks: managers write" on public.tasks for all to authenticated
   using (public.is_manager()) with check (public.is_manager());
 create policy "tasks: assignee updates" on public.tasks for update to authenticated
-  using (assignee_id = auth.uid() and public.can_work_on_project(project_id))
-  with check (assignee_id = auth.uid() and public.can_work_on_project(project_id));
+  using (assignee_id = (select auth.uid()) and public.can_work_on_project(project_id))
+  with check (assignee_id = (select auth.uid()) and public.can_work_on_project(project_id));
 
 -- ─── Policies: deliverables ─────────────────────────────────────────
 -- Clients never see drafts or items still in internal review.
@@ -455,7 +473,7 @@ begin
   end if;
 
   update public.approvals
-     set status = decision, decided_by_id = auth.uid(), decided_at = now(), decision_note = note
+     set status = decision, decided_by_id = (select auth.uid()), decided_at = now(), decision_note = note
    where id = approval_id
    returning * into a;
 
@@ -465,7 +483,7 @@ begin
    where id = a.deliverable_id;
 
   insert into public.activity_logs (organization_id, project_id, actor_id, verb, target_label)
-  select p.organization_id, p.id, auth.uid(),
+  select p.organization_id, p.id, (select auth.uid()),
          case when decision = 'approved' then 'approved' else 'requested changes on' end, a.title
     from public.projects p where p.id = a.project_id;
 
@@ -480,7 +498,7 @@ create policy "files: read visible" on public.files for select to authenticated
   using (public.can_view_project(project_id));
 create policy "files: upload to visible project" on public.files for insert to authenticated
   with check (
-    uploaded_by_id = auth.uid()
+    uploaded_by_id = (select auth.uid())
     and public.can_view_project(project_id)
     and organization_id = (select p.organization_id from public.projects p where p.id = project_id)
   );
@@ -492,7 +510,7 @@ create policy "threads: read visible org" on public.message_threads for select t
   using (public.can_view_org(organization_id));
 create policy "threads: create in visible org" on public.message_threads for insert to authenticated
   with check (
-    created_by_id = auth.uid() and public.can_view_org(organization_id)
+    created_by_id = (select auth.uid()) and public.can_view_org(organization_id)
     and (project_id is null or public.can_view_project(project_id))
   );
 create policy "threads: internal update" on public.message_threads for update to authenticated
@@ -503,18 +521,18 @@ create policy "messages: read visible thread" on public.messages for select to a
   using (exists (select 1 from public.message_threads t where t.id = thread_id and public.can_view_org(t.organization_id)));
 create policy "messages: post to visible thread" on public.messages for insert to authenticated
   with check (
-    author_id = auth.uid()
+    author_id = (select auth.uid())
     and exists (select 1 from public.message_threads t where t.id = thread_id and public.can_view_org(t.organization_id))
   );
 
 create policy "thread_reads: own" on public.thread_reads for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- ─── Policies: notifications ────────────────────────────────────────
 create policy "notifications: own read" on public.notifications for select to authenticated
-  using (user_id = auth.uid());
+  using (user_id = (select auth.uid()));
 create policy "notifications: own mark read" on public.notifications for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 -- Inserts happen from security-definer functions or the service role only.
 
 -- ─── Policies: activity & settings ──────────────────────────────────
@@ -550,6 +568,9 @@ end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Trigger functions are never callable through the API.
+revoke execute on function public.handle_new_user, public.guard_profile_privileges, public.touch_updated_at from public, anon, authenticated;
+
 -- ─── Storage: private project files bucket ──────────────────────────
 -- Object path convention: {organization_id}/{project_id}/{uuid}-{filename}
 insert into storage.buckets (id, name, public, file_size_limit)
@@ -557,15 +578,15 @@ values ('project-files', 'project-files', false, 52428800)
 on conflict (id) do nothing;
 
 create policy "storage: read project files" on storage.objects for select to authenticated
-  using (bucket_id = 'project-files' and public.can_view_project(((storage.foldername(name))[2])::uuid));
+  using (bucket_id = 'project-files' and public.can_view_project(public.try_uuid((storage.foldername(name))[2])));
 create policy "storage: upload project files" on storage.objects for insert to authenticated
   with check (
     bucket_id = 'project-files'
-    and public.can_view_project(((storage.foldername(name))[2])::uuid)
+    and public.can_view_project(public.try_uuid((storage.foldername(name))[2]))
     and exists (
       select 1 from public.projects p
-      where p.id = ((storage.foldername(name))[2])::uuid
-        and p.organization_id = ((storage.foldername(name))[1])::uuid
+      where p.id = public.try_uuid((storage.foldername(name))[2])
+        and p.organization_id = public.try_uuid((storage.foldername(name))[1])
     )
   );
 

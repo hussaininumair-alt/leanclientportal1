@@ -35,13 +35,30 @@ npm run dev
 
 In demo mode the sign-in page lists sample personas (client admin, client member, super admin, PM, team member). A banner on every page shows that the data is for demonstration only.
 
-### Connecting Supabase
+### Supabase project
 
-1. Create a Supabase project, then apply `supabase/migrations/*.sql` (`supabase db push`, or paste them into the SQL editor).
-2. Set `LEAN_DATA_SOURCE=supabase`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-3. Create the first Super Admin. Invite the user from the Supabase dashboard, then run:
-   `update profiles set role = 'super_admin', status = 'active' where email = '…';`
-4. Regenerate types: `npx supabase gen types typescript --linked > src/types/database.ts`.
+| | |
+|---|---|
+| Project | `lean-workspace` (ref `vlrmdlzxuwilaavviilo`), organization "lean Org", region `ap-south-1` (Mumbai) |
+| URL | `https://vlrmdlzxuwilaavviilo.supabase.co` |
+| Migrations applied | `20261209000000_initial_schema`, `20261209000100_private_auth_helpers` |
+
+To use it, set `LEAN_DATA_SOURCE=supabase` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Copy the publishable key from Dashboard → Project Settings → API Keys. It is safe to expose.
+
+**Create the first Super Admin.** New users start as `invited`, with no access, until a Super Admin activates them.
+1. Dashboard → Authentication → Users → *Add user*. Tick "Auto confirm user".
+2. In the SQL editor, run:
+   ```sql
+   update public.profiles
+      set role = 'super_admin', status = 'active', full_name = 'Your Name'
+    where email = 'you@your-domain';
+   ```
+
+**Recommended Auth settings (Dashboard):**
+- Turn off *Allow new users to sign up*. People should only join by invitation. Self sign-ups can't see anything, but they still create rows.
+- Set the Site URL to the app's deployed domain.
+
+To regenerate types after a schema change, run `npx supabase gen types typescript --project-id vlrmdlzxuwilaavviilo`. The app's row types in `src/types/database.ts` currently match the live schema.
 
 The app **refuses to start** with `LEAN_DATA_SOURCE=demo` on the Vercel production environment.
 
@@ -83,6 +100,7 @@ Permissions are enforced in three layers. The database is the one that counts.
    - Internal tasks (`client_visible = false`), draft deliverables and deliverables in internal review are never returned to client roles.
    - Team members see only projects they are assigned to.
    - Clients cannot update approvals directly. `decide_approval()` checks role, organization and state.
+   - The helpers the policies use (`is_manager`, `can_view_project`, …) live in a `private` schema that the API doesn't expose.
    - A trigger stops users from changing their own role, organization or status.
    - Storage objects live under `{org_id}/{project_id}/…`, and their policies use the same project checks.
 2. **Server gates.** `requireArea()` and `requireCapability()` run in layouts and pages. A record the viewer can't see returns 404, never 403, so the app doesn't reveal that it exists.
