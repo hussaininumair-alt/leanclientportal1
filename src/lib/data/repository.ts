@@ -107,6 +107,21 @@ export interface SaveTaskInput {
   clientVisible: boolean;
 }
 
+export interface UploadRequest {
+  projectId: string;
+  fileName: string;
+  sizeBytes: number;
+  mimeType: string;
+}
+
+/** Where the browser sends the bytes. `uploadUrl` is null in demo mode (nothing is stored). */
+export interface UploadTarget {
+  storagePath: string;
+  /** Single-use signed URL for this path, valid for two hours. */
+  uploadUrl: string | null;
+  mimeType: string;
+}
+
 export interface CreateOrganizationInput {
   name: string;
   city: string;
@@ -189,6 +204,21 @@ export interface WorkspaceRepository {
    * own action items, to "todo" or "done" only. Throws WorkError.
    */
   setTaskStatus(id: string, status: TaskStatus): Promise<Task>;
+
+  /** Checks the request and reserves a storage path with a one-off upload token. Throws WorkError. */
+  createUploadTarget(input: UploadRequest): Promise<UploadTarget>;
+  /** Registers an uploaded object; size and type are read from Storage. Throws WorkError. */
+  recordFile(input: {
+    projectId: string;
+    storagePath: string;
+    name: string;
+    /** What the browser reported. Used only in demo mode; Supabase reads the real values from Storage. */
+    reported: { sizeBytes: number; mimeType: string };
+  }): Promise<FileAsset>;
+  /** Managers, or the person who uploaded it. Throws WorkError. */
+  deleteFile(id: string): Promise<void>;
+  /** Short-lived download link, or null when the file can't be reached (or in demo mode). */
+  getDownloadUrl(id: string): Promise<string | null>;
 
   listThreads(): Promise<MessageThread[]>;
   listNotifications(): Promise<Notification[]>;

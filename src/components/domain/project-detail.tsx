@@ -12,7 +12,9 @@ import { TaskTable } from "@/components/domain/task-list";
 import { DeliverableTable } from "@/components/domain/deliverable-table";
 import { ActivityFeed } from "@/components/domain/feeds";
 import { EmptyState } from "@/components/shared/states";
-import { formatBytes, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { FileTable } from "@/components/domain/file-table";
+import { FileUploader } from "@/components/work/file-uploader";
 import { indexById } from "@/lib/data/lookup";
 import type { WorkspaceRepository } from "@/lib/data/repository";
 import type { Organization, Project, Task, UserProfile } from "@/types/domain";
@@ -177,6 +179,21 @@ export async function ProjectDetail({
               }
             />
           </Panel>
+          <Panel title="Files" description={audience === "client" ? "Shared with Lean System for this project" : "Shared with the client"}>
+            {project.status !== "completed" && (
+              <div className="border-b border-line-subtle p-4">
+                <FileUploader projects={[{ id: project.id, name: project.name }]} compact />
+              </div>
+            )}
+            <FileTable
+              files={files}
+              people={peopleById}
+              projects={projectsById}
+              showProject={false}
+              canDelete={(f) => f.uploadedById === viewer.id || (audience === "internal" && can(viewer.role, "admin.projects.manage"))}
+              emptyDescription="Nothing shared yet."
+            />
+          </Panel>
           <Panel title="Deliverables">
             <DeliverableTable deliverables={deliverables} projects={projectsById} showProject={false} />
           </Panel>
@@ -225,20 +242,6 @@ export async function ProjectDetail({
                 );
               })}
             </ul>
-          </Panel>
-          <Panel title="Recent files" action={{ label: "All files", href: `${base === "/workspace" ? "/workspace/files" : "/admin/projects"}` }}>
-            {files.length ? (
-              <ul className="divide-y divide-line-subtle">
-                {files.slice(0, 4).map((f) => (
-                  <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
-                    <span className="truncate text-fg">{f.name}</span>
-                    <span className="tabular shrink-0 text-xs text-fg-muted">{formatBytes(f.sizeBytes)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState compact title="No files yet" />
-            )}
           </Panel>
           {activity.length > 0 && (
             <Panel title="Activity">

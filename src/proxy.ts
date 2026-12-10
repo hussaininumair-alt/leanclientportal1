@@ -7,7 +7,7 @@ import { createServerClient } from "@supabase/ssr";
  *  2. Redirects unauthenticated visitors to /login.
  * Role checks happen in the server layouts (requireArea) and in RLS.
  */
-const PROTECTED = ["/workspace", "/admin"];
+const PROTECTED = ["/workspace", "/admin", "/files"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

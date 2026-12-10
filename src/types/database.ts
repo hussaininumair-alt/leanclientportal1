@@ -274,6 +274,8 @@ export type Database = {
       };
       set_task_status: { Args: { task_id: string; status: TaskRow["status"] }; Returns: TaskRow };
       delete_task: { Args: { task_id: string }; Returns: undefined };
+      record_file: { Args: { project_id: string; storage_path: string; name: string }; Returns: FileRow };
+      delete_file: { Args: { file_id: string }; Returns: string };
     };
     Enums: { app_role: AppRole };
     CompositeTypes: Record<string, never>;

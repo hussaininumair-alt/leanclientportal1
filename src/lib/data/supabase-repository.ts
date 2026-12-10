@@ -10,7 +10,8 @@ import {
   type WorkspaceRepository,
 } from "@/lib/data/repository";
 import { inviteUserWithSupabase } from "@/lib/data/invitations";
-import type { Database } from "@/types/database";
+import { checkUpload, storageSafeName } from "@/lib/files";
+import type { Database, FileRow, ProjectRow } from "@/types/database";
 import type { MessageThread, UserProfile } from "@/types/domain";
 import * as map from "@/lib/data/mappers";
 
@@ -45,7 +46,10 @@ function onboardingError(message: string): OnboardingError {
 // [pattern, code, message, form field]
 const WORK_ERRORS: [RegExp, WorkErrorCode, string, string?][] = [
   [/insufficient privilege/i, "forbidden", "You don't have permission to do that."],
-  [/(task|milestone|project) not found/i, "not_found", "That item no longer exists. Refresh the page and try again."],
+  [/upload not found/i, "not_found", "The upload didn't finish. Please try again."],
+  [/invalid storage path/i, "invalid", "That upload couldn't be matched to the project. Please try again."],
+  [/file name must be/i, "invalid", "File names can be up to 255 characters."],
+  [/(task|milestone|project|file) not found/i, "not_found", "That item no longer exists. Refresh the page and try again."],
   [/title must be between 2 and 140/i, "invalid", "Enter a title between 2 and 140 characters.", "title"],
   [/title must be between 2 and 200/i, "invalid", "Enter a title between 2 and 200 characters.", "title"],
   [/description must be/i, "invalid", "The description is too long.", "description"],
@@ -61,6 +65,8 @@ function workError(message: string): WorkError {
   const hit = WORK_ERRORS.find(([re]) => re.test(message));
   return hit ? new WorkError(hit[1], hit[2], hit[3]) : new WorkError("unknown", "Something went wrong. Please try again.");
 }
+
+const FILES_BUCKET = "project-files";
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -218,6 +224,48 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
       const { data, error } = await db.rpc("set_task_status", { task_id: id, status });
       if (error || !data) throw workError(error?.message ?? "");
       return map.task(data);
+    },
+    async createUploadTarget(input) {
+      const check = checkUpload(input);
+      const project = unwrap<ProjectRow | null>(await db.from("projects").select("*").eq("id", input.projectId).maybeSingle());
+      if (!project) throw new WorkError("not_found", "That project no longer exists.");
+      const storagePath = `${project.organization_id}/${project.id}/${crypto.randomUUID()}-${storageSafeName(input.fileName)}`;
+      const { data, error } = await db.storage.from(FILES_BUCKET).createSignedUploadUrl(storagePath);
+      if (error || !data) {
+        console.error("[files] createSignedUploadUrl failed", error);
+        if (/row-level security|unauthorized|403/i.test(error?.message ?? "")) throw new WorkError("forbidden", "You can't upload to this project.");
+        throw new WorkError("unknown", "The upload couldn't be started. Please try again.");
+      }
+      return { storagePath, uploadUrl: data.signedUrl, mimeType: check.mimeType };
+    },
+    async recordFile(input) {
+      const { data, error } = await db.rpc("record_file", {
+        project_id: input.projectId,
+        storage_path: input.storagePath,
+        name: input.name,
+      });
+      if (error || !data) {
+        // Don't leave an unlisted object behind.
+        await db.storage.from(FILES_BUCKET).remove([input.storagePath]);
+        throw workError(error?.message ?? "");
+      }
+      return map.file(data);
+    },
+    async deleteFile(id) {
+      const { data: path, error } = await db.rpc("delete_file", { file_id: id });
+      if (error || !path) throw workError(error?.message ?? "file not found");
+      const { error: removeError } = await db.storage.from(FILES_BUCKET).remove([path]);
+      if (removeError) console.error("[files] record deleted but object remains", path, removeError);
+    },
+    async getDownloadUrl(id) {
+      const row = unwrap<FileRow | null>(await db.from("files").select("*").eq("id", id).maybeSingle());
+      if (!row) return null;
+      const { data, error } = await db.storage.from(FILES_BUCKET).createSignedUrl(row.storage_path, 60, { download: row.name });
+      if (error || !data) {
+        console.error("[files] createSignedUrl failed", error);
+        return null;
+      }
+      return data.signedUrl;
     },
     async listThreads() {
       const threads = unwrap(

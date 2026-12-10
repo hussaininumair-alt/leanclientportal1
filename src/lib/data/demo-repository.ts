@@ -2,6 +2,7 @@ import "server-only";
 import * as fx from "@/demo/fixtures";
 import { isClientRole, isInternalRole } from "@/lib/auth/permissions";
 import { ApprovalDecisionError, NOTE_MAX_LENGTH, OnboardingError, WorkError, type WorkspaceRepository } from "@/lib/data/repository";
+import { checkUpload, storageSafeName } from "@/lib/files";
 import type { NotificationKind, Project, Task, UserProfile } from "@/types/domain";
 
 const byDateDesc = <T,>(key: keyof T) => (a: T, b: T) => String(b[key]).localeCompare(String(a[key]));
@@ -374,6 +375,50 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       }
       refreshProgress(project.id);
       return { ...t };
+    },
+    async createUploadTarget(input) {
+      const { mimeType } = checkUpload(input);
+      const project = visibleProjects.find((p) => p.id === input.projectId);
+      if (!project) throw new WorkError("not_found", "That project no longer exists.");
+      // Demo mode keeps no file contents, only the listing.
+      return { storagePath: `${project.organizationId}/${project.id}/${crypto.randomUUID()}-${storageSafeName(input.fileName)}`, uploadUrl: null, mimeType };
+    },
+    async recordFile(input) {
+      const project = visibleProjects.find((p) => p.id === input.projectId);
+      if (!project || !input.storagePath.startsWith(`${project.organizationId}/${project.id}/`)) {
+        throw new WorkError("not_found", "That project no longer exists.");
+      }
+      const name = input.name.trim().slice(0, 255) || "file";
+      const file = {
+        id: `fil_${Date.now()}_${fx.files.length}`,
+        organizationId: project.organizationId,
+        projectId: project.id,
+        name,
+        mimeType: input.reported.mimeType,
+        sizeBytes: input.reported.sizeBytes,
+        storagePath: input.storagePath,
+        uploadedById: viewer.id,
+        uploadedAt: new Date().toISOString(),
+      };
+      fx.files.push(file);
+      logActivity(project.organizationId, project.id, "uploaded", name);
+      if (client) {
+        if (project.leadId) notify(project.leadId, "file_uploaded", `New file from ${viewer.fullName}`, `${name} · ${project.name}`, `/admin/projects/${project.id}`);
+      } else {
+        fx.users
+          .filter((u) => u.organizationId === project.organizationId && u.status === "active")
+          .forEach((u) => notify(u.id, "file_uploaded", "New file shared", `${name} · ${project.name}`, "/workspace/files"));
+      }
+      return { ...file };
+    },
+    async deleteFile(id) {
+      const i = fx.files.findIndex((f) => f.id === id && projectIds.has(f.projectId));
+      if (i < 0) throw new WorkError("not_found", "That file no longer exists.");
+      if (!manager && fx.files[i]!.uploadedById !== viewer.id) throw forbidden();
+      fx.files.splice(i, 1);
+    },
+    async getDownloadUrl() {
+      return null; // nothing is stored in demo mode
     },
     async listThreads() {
       return fx.threads.filter((t) => canSeeOrg(t.organizationId)).sort(byDateDesc("lastMessageAt"));
