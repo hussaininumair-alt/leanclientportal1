@@ -51,7 +51,10 @@ export async function inviteUserWithSupabase(inviter: UserProfile, input: Invite
       email,
       options: { data: metadata, redirectTo: `${input.appOrigin}/auth/set-password` },
     });
-    if (error || !data.user) throw toOnboardingError(error?.message);
+    if (error || !data.user) {
+      console.error("[invite] generateLink failed", error);
+      throw toOnboardingError(error?.message);
+    }
     userId = data.user.id;
     // Our own confirm route verifies the token server-side, so the link works
     // without adding it to Supabase's redirect allow list.
@@ -86,6 +89,7 @@ export async function inviteUserWithSupabase(inviter: UserProfile, input: Invite
     .select("*")
     .single();
   if (updateError || !row) {
+    console.error("[invite] profile update failed", updateError);
     await admin.auth.admin.deleteUser(userId);
     throw new OnboardingError("unknown", "The invitation couldn't be completed. Nothing was saved; please try again.");
   }
