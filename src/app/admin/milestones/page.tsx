@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireArea } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import { indexById } from "@/lib/data/lookup";
 import { formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/layout/page-header";
@@ -13,7 +14,8 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 export const metadata: Metadata = { title: "Milestones" };
 
 export default async function AdminMilestones() {
-  const { repo } = await requireArea("admin");
+  const { user, repo } = await requireArea("admin");
+  const manage = can(user.role, "admin.milestones.manage");
   const [milestones, projects, orgs] = await Promise.all([repo.listMilestones(), repo.listProjects(), repo.listOrganizations()]);
   const projectsById = indexById(projects);
   const orgsById = indexById(orgs);
@@ -24,7 +26,10 @@ export default async function AdminMilestones() {
 
   return (
     <>
-      <PageHeader title="Milestones" description="Delivery schedule across every active engagement." />
+      <PageHeader
+        title="Milestones"
+        description={manage ? "Delivery schedule across every active engagement. Add milestones from a project's page." : "Delivery schedule across your projects."}
+      />
       <div className="space-y-6">
         <Panel title="Schedule">
           <Timeline projects={active} milestones={milestones.filter((m) => active.some((p) => p.id === m.projectId))} hrefBase="/admin/projects" />
@@ -46,7 +51,15 @@ export default async function AdminMilestones() {
                 const p = projectsById.get(m.projectId);
                 return (
                   <TR key={m.id}>
-                    <TD className="font-medium text-fg">{m.title}</TD>
+                    <TD className="font-medium text-fg">
+                      {manage ? (
+                        <Link href={`/admin/projects/${m.projectId}/milestones/${m.id}`} className="hover:underline underline-offset-2">
+                          {m.title}
+                        </Link>
+                      ) : (
+                        m.title
+                      )}
+                    </TD>
                     <TD className="whitespace-nowrap text-xs">
                       {p && (
                         <Link href={`/admin/projects/${p.id}`} className="hover:underline">

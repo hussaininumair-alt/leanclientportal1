@@ -1,8 +1,8 @@
 import "server-only";
 import * as fx from "@/demo/fixtures";
 import { isClientRole, isInternalRole } from "@/lib/auth/permissions";
-import { ApprovalDecisionError, NOTE_MAX_LENGTH, OnboardingError, type WorkspaceRepository } from "@/lib/data/repository";
-import type { UserProfile } from "@/types/domain";
+import { ApprovalDecisionError, NOTE_MAX_LENGTH, OnboardingError, WorkError, type WorkspaceRepository } from "@/lib/data/repository";
+import type { NotificationKind, Project, Task, UserProfile } from "@/types/domain";
 
 const byDateDesc = <T,>(key: keyof T) => (a: T, b: T) => String(b[key]).localeCompare(String(a[key]));
 
@@ -33,6 +33,43 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       targetLabel,
       createdAt: new Date().toISOString(),
     });
+
+  const forbidden = () => new WorkError("forbidden", "You don't have permission to do that.");
+  const cleanTitle = (t: string) => t.trim().replace(/\s+/g, " ");
+  const notify = (userId: string, kind: NotificationKind, title: string, body: string, href: string) =>
+    fx.notifications.push({
+      id: `ntf_${Date.now()}_${userId}`,
+      userId,
+      kind,
+      title,
+      body,
+      href,
+      createdAt: new Date().toISOString(),
+      readAt: null,
+    });
+  // Mirrors private.refresh_project_progress()
+  const refreshProgress = (projectId: string) => {
+    const project = fx.projects.find((p) => p.id === projectId);
+    if (!project) return;
+    const list = fx.tasks.filter((t) => t.projectId === projectId);
+    project.progress = list.length ? Math.round((100 * list.filter((t) => t.status === "done").length) / list.length) : 0;
+  };
+  const checkAssignee = (project: Project, ownerSide: Task["ownerSide"], assigneeId: string | null) => {
+    if (!assigneeId) return;
+    const a = fx.users.find((u) => u.id === assigneeId);
+    if (!a || a.status === "suspended") throw new WorkError("invalid", "That person's account isn't active.", "assigneeId");
+    const ok =
+      ownerSide === "lean"
+        ? a.role === "super_admin" || a.role === "project_manager" || (a.role === "team_member" && project.memberIds.includes(a.id))
+        : isClientRole(a.role) && a.organizationId === project.organizationId;
+    if (!ok) {
+      throw new WorkError(
+        "invalid",
+        ownerSide === "lean" ? "Assign it to someone on the project team." : "Assign it to someone at the client, or leave it unassigned.",
+        "assigneeId",
+      );
+    }
+  };
 
   return {
     async listOrganizations() {
@@ -223,6 +260,120 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       fx.users.push(user);
       // Demo mode sends nothing and has no real accounts, so there is no link.
       return { user: { ...user }, link: null };
+    },
+    async saveMilestone(input) {
+      if (!manager) throw forbidden();
+      const title = cleanTitle(input.title);
+      if (title.length < 2 || title.length > 140) throw new WorkError("invalid", "Enter a title between 2 and 140 characters.", "title");
+      if (!input.startDate || !input.dueDate) throw new WorkError("invalid", "Choose a start and due date.", "dueDate");
+      if (input.dueDate < input.startDate) throw new WorkError("invalid", "The due date must be on or after the start date.", "dueDate");
+      const description = input.description.trim() || null;
+      let m = input.id ? fx.milestones.find((x) => x.id === input.id) : undefined;
+      if (input.id && !m) throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      const project = fx.projects.find((p) => p.id === (m?.projectId ?? input.projectId));
+      if (!project) throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      const wasCompleted = m?.status === "completed";
+      if (m) {
+        Object.assign(m, { title, description, status: input.status, startDate: input.startDate, dueDate: input.dueDate });
+      } else {
+        const siblings = fx.milestones.filter((x) => x.projectId === project.id);
+        m = {
+          id: `ms_${Date.now()}`,
+          projectId: project.id,
+          title,
+          description,
+          status: input.status,
+          startDate: input.startDate,
+          dueDate: input.dueDate,
+          position: siblings.length ? Math.max(...siblings.map((x) => x.position)) + 1 : 0,
+        };
+        fx.milestones.push(m);
+        logActivity(project.organizationId, project.id, "added milestone", title);
+      }
+      if (m.status === "completed" && !wasCompleted) {
+        logActivity(project.organizationId, project.id, "completed milestone", title);
+        fx.users
+          .filter((u) => u.organizationId === project.organizationId && u.status === "active")
+          .forEach((u) => notify(u.id, "milestone_completed", "Milestone completed", `${title} · ${project.name}`, `/workspace/projects/${project.id}`));
+      }
+      return { ...m };
+    },
+    async deleteMilestone(id) {
+      if (!manager) throw forbidden();
+      const i = fx.milestones.findIndex((m) => m.id === id);
+      if (i < 0) throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      fx.milestones.splice(i, 1);
+      fx.tasks.forEach((t) => {
+        if (t.milestoneId === id) t.milestoneId = null;
+      });
+      fx.deliverables.forEach((d) => {
+        if (d.milestoneId === id) d.milestoneId = null;
+      });
+    },
+    async saveTask(input) {
+      if (!manager) throw forbidden();
+      const title = cleanTitle(input.title);
+      if (title.length < 2 || title.length > 200) throw new WorkError("invalid", "Enter a title between 2 and 200 characters.", "title");
+      let t = input.id ? fx.tasks.find((x) => x.id === input.id) : undefined;
+      if (input.id && !t) throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      const project = fx.projects.find((p) => p.id === (t?.projectId ?? input.projectId));
+      if (!project) throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      if (input.milestoneId && !fx.milestones.some((m) => m.id === input.milestoneId && m.projectId === project.id)) {
+        throw new WorkError("invalid", "That milestone belongs to a different project.", "milestoneId");
+      }
+      checkAssignee(project, input.ownerSide, input.assigneeId);
+      const previousAssignee = t?.assigneeId ?? null;
+      const fields = {
+        title,
+        description: input.description.trim() || null,
+        milestoneId: input.milestoneId,
+        assigneeId: input.assigneeId,
+        priority: input.priority,
+        status: input.status,
+        dueDate: input.dueDate,
+        ownerSide: input.ownerSide,
+        clientVisible: input.clientVisible || input.ownerSide === "client",
+        updatedAt: new Date().toISOString(),
+      };
+      if (t) {
+        Object.assign(t, fields);
+      } else {
+        t = { id: `tsk_${Date.now()}`, projectId: project.id, ...fields };
+        fx.tasks.push(t);
+        if (t.clientVisible) logActivity(project.organizationId, project.id, t.ownerSide === "client" ? "asked your team to" : "added task", title);
+      }
+      if (t.assigneeId && t.assigneeId !== previousAssignee && t.assigneeId !== viewer.id) {
+        notify(t.assigneeId, "task_assigned", "Task assigned to you", `${title} · ${project.name}`,
+          t.ownerSide === "client" ? "/workspace/tasks" : `/admin/projects/${project.id}`);
+      }
+      refreshProgress(project.id);
+      return { ...t };
+    },
+    async deleteTask(id) {
+      if (!manager) throw forbidden();
+      const i = fx.tasks.findIndex((t) => t.id === id);
+      if (i < 0) throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      const { projectId } = fx.tasks[i]!;
+      fx.tasks.splice(i, 1);
+      refreshProgress(projectId);
+    },
+    async setTaskStatus(id, status) {
+      const t = fx.tasks.find((x) => x.id === id && projectIds.has(x.projectId) && (!client || x.clientVisible));
+      if (!t) throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      const project = fx.projects.find((p) => p.id === t.projectId)!;
+      if (!manager) {
+        if (viewer.role === "team_member" && t.assigneeId !== viewer.id) throw forbidden();
+        if (client && (t.ownerSide !== "client" || !["todo", "done"].includes(status))) throw forbidden();
+      }
+      if (t.status === status) return { ...t };
+      t.status = status;
+      t.updatedAt = new Date().toISOString();
+      if (t.clientVisible && status === "done") logActivity(project.organizationId, project.id, "completed", t.title);
+      if (client && t.ownerSide === "client" && status === "done" && project.leadId) {
+        notify(project.leadId, "task_assigned", "Client completed an action item", `${t.title} · ${project.name}`, `/admin/projects/${project.id}`);
+      }
+      refreshProgress(project.id);
+      return { ...t };
     },
     async listThreads() {
       return fx.threads.filter((t) => canSeeOrg(t.organizationId)).sort(byDateDesc("lastMessageAt"));

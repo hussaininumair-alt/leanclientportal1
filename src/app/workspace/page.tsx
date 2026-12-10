@@ -136,7 +136,13 @@ export default async function WorkspaceOverview() {
           action={{ label: "All tasks", href: "/workspace/tasks" }}
           className="min-w-0"
         >
-          <TaskTable tasks={actionItems} people={peopleById} projects={projectsById} emptyTitle="Nothing needed from your team" />
+          <TaskTable
+            tasks={actionItems}
+            people={peopleById}
+            projects={projectsById}
+            statusControl={(t) => (t.ownerSide === "client" ? "check" : null)}
+            emptyTitle="Nothing needed from your team"
+          />
         </Panel>
 
         <div className="space-y-4 lg:space-y-5">

@@ -21,7 +21,7 @@ export function AppShell({
     .flatMap((s) => s.items)
     .filter((i) => isActivePath(pathname, i))
     .sort((a, b) => b.href.length - a.href.length)[0];
-  const notificationsHref = sidebar.area === "workspace" ? "/workspace/notifications" : "/admin/activity";
+  const notificationsHref = sidebar.area === "workspace" ? "/workspace/notifications" : "/admin/notifications";
   const unread = sidebar.counts.notifications ?? 0;
 
   return (

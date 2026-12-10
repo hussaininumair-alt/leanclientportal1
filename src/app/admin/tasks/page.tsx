@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Panel } from "@/components/shared/panel";
 import { LinkTabs } from "@/components/ui/tabs";
 import { TaskTable } from "@/components/domain/task-list";
+import { can } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "Tasks" };
 
@@ -23,11 +24,19 @@ export default async function AdminTasks({ searchParams }: { searchParams: Promi
     done: tasks.filter((t) => t.status === "done"),
   };
   const current = (view && view in groups ? view : "mine") as keyof typeof groups;
+  const manage = can(user.role, "admin.tasks.assign");
   const sorted = [...groups[current]].sort((a, b) => (a.dueDate ?? "9").localeCompare(b.dueDate ?? "9"));
 
   return (
     <>
-      <PageHeader title="Tasks" description="Delivery work across all projects you can access. Internal tasks are never shown to clients." />
+      <PageHeader
+        title="Tasks"
+        description={
+          manage
+            ? "Delivery work across all projects. Add tasks from a project's page. Internal tasks are never shown to clients."
+            : "Delivery work on your projects. Update the status of tasks assigned to you."
+        }
+      />
       <LinkTabs
         className="mb-4"
         active={current}
@@ -41,7 +50,14 @@ export default async function AdminTasks({ searchParams }: { searchParams: Promi
         ]}
       />
       <Panel>
-        <TaskTable tasks={sorted} people={indexById(people)} projects={indexById(projects)} showVisibility />
+        <TaskTable
+          tasks={sorted}
+          people={indexById(people)}
+          projects={indexById(projects)}
+          showVisibility
+          statusControl={(t) => (manage || t.assigneeId === user.id ? "select" : null)}
+          hrefFor={manage ? (t) => `/admin/projects/${t.projectId}/tasks/${t.id}` : undefined}
+        />
       </Panel>
     </>
   );

@@ -58,6 +58,7 @@ export const task = (r: DB.TaskRow): D.Task => ({
   projectId: r.project_id,
   milestoneId: r.milestone_id,
   title: r.title,
+  description: r.description,
   status: r.status,
   priority: r.priority,
   assigneeId: r.assignee_id,

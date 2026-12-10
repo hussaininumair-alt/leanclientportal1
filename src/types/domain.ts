@@ -93,6 +93,7 @@ export interface Task {
   projectId: Id;
   milestoneId: Id | null;
   title: string;
+  description?: string | null;
   status: TaskStatus;
   priority: TaskPriority;
   assigneeId: Id | null;

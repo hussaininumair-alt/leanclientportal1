@@ -24,12 +24,16 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const projectsById = indexById(projects);
   const actions = tasks.filter((t) => t.ownerSide === "client" && t.status !== "done");
   const lean = tasks.filter((t) => t.ownerSide === "lean" && t.status !== "done");
+  const finished = tasks
+    .filter((t) => t.ownerSide === "client" && t.status === "done")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const liveMilestones = milestones.filter((m) => projectsById.get(m.projectId)?.status !== "completed");
 
   const tabs = [
     { value: "actions", label: "Your action items", href: "/workspace/tasks", count: actions.length },
     { value: "lean", label: "In progress at Lean", href: "/workspace/tasks?view=lean", count: lean.length },
     { value: "milestones", label: "Milestones", href: "/workspace/tasks?view=milestones", count: liveMilestones.length },
+    { value: "done", label: "Done", href: "/workspace/tasks?view=done", count: finished.length },
   ];
   const current = tabs.some((t) => t.value === view) ? view : "actions";
 
@@ -65,10 +69,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </Table>
         ) : (
           <TaskTable
-            tasks={current === "lean" ? lean : actions}
+            tasks={current === "lean" ? lean : current === "done" ? finished : actions}
             people={peopleById}
             projects={projectsById}
-            emptyTitle={current === "lean" ? "No open tasks" : "Nothing needed from your team"}
+            statusControl={(t) => (t.ownerSide === "client" ? "check" : null)}
+            emptyTitle={current === "lean" ? "No open tasks" : current === "done" ? "Nothing completed yet" : "Nothing needed from your team"}
+            emptyDescription={current === "actions" ? "When Lean System needs something from you, it appears here." : undefined}
           />
         )}
       </Panel>

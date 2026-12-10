@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { CheckCircle2, EyeOff } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/shared/states";
 import { PriorityIcon, StatusBadge, TASK_STATUS } from "@/components/shared/status";
 import { DueDate } from "@/components/shared/due-date";
+import { ClientTaskCheck, TaskStatusSelect } from "@/components/work/task-status-control";
 import type { Project, Task, UserProfile } from "@/types/domain";
 
 export function TaskTable({
@@ -13,6 +15,9 @@ export function TaskTable({
   showProject = true,
   showVisibility = false,
   emptyTitle = "No tasks",
+  emptyDescription = "Nothing to show right now.",
+  statusControl,
+  hrefFor,
 }: {
   tasks: Task[];
   people: Map<string, UserProfile>;
@@ -21,8 +26,13 @@ export function TaskTable({
   /** internal only: flag tasks hidden from the client */
   showVisibility?: boolean;
   emptyTitle?: string;
+  emptyDescription?: string;
+  /** How the viewer can change each task's status: a status menu, a tick box (client action items), or not at all. */
+  statusControl?: (task: Task) => "select" | "check" | null;
+  /** Edit link for a task's title, when the viewer can edit it. */
+  hrefFor?: (task: Task) => string | null;
 }) {
-  if (!tasks.length) return <EmptyState compact icon={CheckCircle2} title={emptyTitle} description="Nothing to show right now." />;
+  if (!tasks.length) return <EmptyState compact icon={CheckCircle2} title={emptyTitle} description={emptyDescription} />;
   return (
     <Table>
       <THead>
@@ -39,16 +49,24 @@ export function TaskTable({
         {tasks.map((t) => {
           const owner = t.assigneeId ? people.get(t.assigneeId) : undefined;
           const project = projects.get(t.projectId);
+          const control = statusControl?.(t) ?? null;
+          const href = hrefFor?.(t) ?? null;
+          const titleClass =
+            t.status === "done" ? "truncate text-fg-muted line-through decoration-fg-subtle" : "truncate font-medium text-fg";
           return (
             <TR key={t.id}>
               <TD className="pr-0">
-                <PriorityIcon priority={t.priority} />
+                {control === "check" ? <ClientTaskCheck taskId={t.id} status={t.status} label={t.title} /> : <PriorityIcon priority={t.priority} />}
               </TD>
               <TD className="max-w-[28rem]">
                 <div className="flex items-center gap-2">
-                  <span className={t.status === "done" ? "truncate text-fg-muted line-through decoration-fg-subtle" : "truncate font-medium text-fg"}>
-                    {t.title}
-                  </span>
+                  {href ? (
+                    <Link href={href} className={`${titleClass} hover:underline underline-offset-2`}>
+                      {t.title}
+                    </Link>
+                  ) : (
+                    <span className={titleClass}>{t.title}</span>
+                  )}
                   {showVisibility && !t.clientVisible && (
                     <span title="Internal — hidden from client" className="inline-flex items-center gap-1 text-2xs text-fg-subtle">
                       <EyeOff className="size-3" /> Internal
@@ -58,7 +76,11 @@ export function TaskTable({
               </TD>
               {showProject && <TD className="whitespace-nowrap text-xs">{project?.name ?? "—"}</TD>}
               <TD>
-                <StatusBadge meta={TASK_STATUS[t.status]} />
+                {control === "select" ? (
+                  <TaskStatusSelect taskId={t.id} status={t.status} label={t.title} />
+                ) : (
+                  <StatusBadge meta={TASK_STATUS[t.status]} />
+                )}
               </TD>
               <TD>
                 {owner ? (

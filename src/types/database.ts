@@ -243,6 +243,37 @@ export type Database = {
         Returns: ProjectRow;
       };
       accept_invitation: { Args: Record<string, never>; Returns: ProfileRow };
+      save_milestone: {
+        Args: {
+          milestone_id: string | null;
+          project_id: string | null;
+          title: string;
+          start_date: string;
+          due_date: string;
+          description?: string;
+          status?: MilestoneRow["status"];
+        };
+        Returns: MilestoneRow;
+      };
+      delete_milestone: { Args: { milestone_id: string }; Returns: undefined };
+      save_task: {
+        Args: {
+          task_id: string | null;
+          project_id: string | null;
+          title: string;
+          description?: string;
+          milestone_id?: string | null;
+          assignee_id?: string | null;
+          priority?: TaskRow["priority"];
+          status?: TaskRow["status"];
+          due_date?: string | null;
+          owner_side?: TaskRow["owner_side"];
+          client_visible?: boolean;
+        };
+        Returns: TaskRow;
+      };
+      set_task_status: { Args: { task_id: string; status: TaskRow["status"] }; Returns: TaskRow };
+      delete_task: { Args: { task_id: string }; Returns: undefined };
     };
     Enums: { app_role: AppRole };
     CompositeTypes: Record<string, never>;

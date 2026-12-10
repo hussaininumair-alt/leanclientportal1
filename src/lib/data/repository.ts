@@ -6,12 +6,15 @@ import type {
   FileAsset,
   MessageThread,
   Milestone,
+  MilestoneStatus,
   Notification,
   Organization,
   Project,
   Role,
   ServiceLine,
   Task,
+  TaskPriority,
+  TaskStatus,
   UserProfile,
 } from "@/types/domain";
 
@@ -60,6 +63,48 @@ export class OnboardingError extends Error {
     super(message ?? code);
     this.name = "OnboardingError";
   }
+}
+
+/** Failure from a task or milestone change; `message` is safe to show. */
+export type WorkErrorCode = "forbidden" | "invalid" | "not_found" | "unknown";
+
+export class WorkError extends Error {
+  constructor(
+    readonly code: WorkErrorCode,
+    message: string,
+    /** Form field the message belongs to, when there is one. */
+    readonly field?: string,
+  ) {
+    super(message);
+    this.name = "WorkError";
+  }
+}
+
+export interface SaveMilestoneInput {
+  /** null creates a milestone. */
+  id: string | null;
+  projectId: string;
+  title: string;
+  description: string;
+  startDate: string;
+  dueDate: string;
+  status: MilestoneStatus;
+}
+
+export interface SaveTaskInput {
+  /** null creates a task. */
+  id: string | null;
+  projectId: string;
+  title: string;
+  description: string;
+  milestoneId: string | null;
+  assigneeId: string | null;
+  priority: TaskPriority;
+  status: TaskStatus;
+  dueDate: string | null;
+  /** "client" makes it an action item for the client's team; always visible to them. */
+  ownerSide: "lean" | "client";
+  clientVisible: boolean;
 }
 
 export interface CreateOrganizationInput {
@@ -132,6 +177,18 @@ export interface WorkspaceRepository {
   createProject(input: CreateProjectInput): Promise<Project>;
   /** Super Admin only. Creates the account (status "invited") and sends or returns the invitation. */
   inviteUser(input: InviteUserInput): Promise<InviteUserResult>;
+
+  /** Managers only. Throws WorkError. */
+  saveMilestone(input: SaveMilestoneInput): Promise<Milestone>;
+  deleteMilestone(id: string): Promise<void>;
+  /** Managers only. Throws WorkError. */
+  saveTask(input: SaveTaskInput): Promise<Task>;
+  deleteTask(id: string): Promise<void>;
+  /**
+   * Managers: any task. Team members: tasks assigned to them. Clients: their
+   * own action items, to "todo" or "done" only. Throws WorkError.
+   */
+  setTaskStatus(id: string, status: TaskStatus): Promise<Task>;
 
   listThreads(): Promise<MessageThread[]>;
   listNotifications(): Promise<Notification[]>;

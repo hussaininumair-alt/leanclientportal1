@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ApprovalDecisionError,
   OnboardingError,
+  WorkError,
+  type WorkErrorCode,
   type ApprovalDecisionErrorCode,
   type OnboardingErrorCode,
   type WorkspaceRepository,
@@ -38,6 +40,26 @@ const ONBOARDING_ERRORS: [RegExp, OnboardingErrorCode, string][] = [
 function onboardingError(message: string): OnboardingError {
   const hit = ONBOARDING_ERRORS.find(([re]) => re.test(message));
   return hit ? new OnboardingError(hit[1], hit[2]) : new OnboardingError("unknown", "Something went wrong. Please try again.");
+}
+
+// [pattern, code, message, form field]
+const WORK_ERRORS: [RegExp, WorkErrorCode, string, string?][] = [
+  [/insufficient privilege/i, "forbidden", "You don't have permission to do that."],
+  [/(task|milestone|project) not found/i, "not_found", "That item no longer exists. Refresh the page and try again."],
+  [/title must be between 2 and 140/i, "invalid", "Enter a title between 2 and 140 characters.", "title"],
+  [/title must be between 2 and 200/i, "invalid", "Enter a title between 2 and 200 characters.", "title"],
+  [/description must be/i, "invalid", "The description is too long.", "description"],
+  [/dates are required/i, "invalid", "Choose a start and due date.", "dueDate"],
+  [/due date must be/i, "invalid", "The due date must be on or after the start date.", "dueDate"],
+  [/milestone is not part/i, "invalid", "That milestone belongs to a different project.", "milestoneId"],
+  [/assignee must be on the project team/i, "invalid", "Assign it to someone on the project team.", "assigneeId"],
+  [/assignee must belong to the client/i, "invalid", "Assign it to someone at the client, or leave it unassigned.", "assigneeId"],
+  [/assignee is not available/i, "invalid", "That person's account isn't active.", "assigneeId"],
+];
+
+function workError(message: string): WorkError {
+  const hit = WORK_ERRORS.find(([re]) => re.test(message));
+  return hit ? new WorkError(hit[1], hit[2], hit[3]) : new WorkError("unknown", "Something went wrong. Please try again.");
 }
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -153,6 +175,49 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
     },
     async inviteUser(input) {
       return inviteUserWithSupabase(viewer, input);
+    },
+    async saveMilestone(input) {
+      const { data, error } = await db.rpc("save_milestone", {
+        milestone_id: input.id,
+        project_id: input.projectId,
+        title: input.title,
+        start_date: input.startDate,
+        due_date: input.dueDate,
+        description: input.description,
+        status: input.status,
+      });
+      if (error || !data) throw workError(error?.message ?? "");
+      return map.milestone(data);
+    },
+    async deleteMilestone(id) {
+      const { error } = await db.rpc("delete_milestone", { milestone_id: id });
+      if (error) throw workError(error.message);
+    },
+    async saveTask(input) {
+      const { data, error } = await db.rpc("save_task", {
+        task_id: input.id,
+        project_id: input.projectId,
+        title: input.title,
+        description: input.description,
+        milestone_id: input.milestoneId,
+        assignee_id: input.assigneeId,
+        priority: input.priority,
+        status: input.status,
+        due_date: input.dueDate,
+        owner_side: input.ownerSide,
+        client_visible: input.clientVisible,
+      });
+      if (error || !data) throw workError(error?.message ?? "");
+      return map.task(data);
+    },
+    async deleteTask(id) {
+      const { error } = await db.rpc("delete_task", { task_id: id });
+      if (error) throw workError(error.message);
+    },
+    async setTaskStatus(id, status) {
+      const { data, error } = await db.rpc("set_task_status", { task_id: id, status });
+      if (error || !data) throw workError(error?.message ?? "");
+      return map.task(data);
     },
     async listThreads() {
       const threads = unwrap(
