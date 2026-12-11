@@ -11,7 +11,10 @@ import {
   type WorkspaceRepository,
 } from "@/lib/data/repository";
 import { checkUpload, storageSafeName } from "@/lib/files";
-import type { MessageThread, NotificationKind, Project, Task, UserProfile } from "@/types/domain";
+import { DEFAULT_PLATFORM_SETTINGS, type MessageThread, type NotificationKind, type PlatformSettings, type Project, type Task, type UserProfile } from "@/types/domain";
+
+/** Demo platform settings. Server memory only. */
+const demoSettings: PlatformSettings = { ...DEFAULT_PLATFORM_SETTINGS, supportEmail: "support@demo.leansystem.test", defaultAccountManagerId: "usr_sana" };
 
 /** Demo read receipts: "threadId:userId" → last read time. Server memory only. */
 const threadReads = new Map<string, string>();
@@ -437,6 +440,7 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       return { ...t };
     },
     async createUploadTarget(input) {
+      if (client && !demoSettings.clientUploadsEnabled) throw new WorkError("forbidden", "File uploads are turned off for client accounts. Please send files to your Lean System team.");
       const { mimeType } = checkUpload(input);
       const project = visibleProjects.find((p) => p.id === input.projectId);
       if (!project) throw new WorkError("not_found", "That project no longer exists.");
@@ -554,6 +558,40 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
     },
     async listNotifications() {
       return fx.notifications.filter((n) => n.userId === viewer.id).sort(byDateDesc("createdAt"));
+    },
+    async getPlatformSettings() {
+      // Mirrors RLS: clients read the shared keys only.
+      return client ? { ...demoSettings, defaultAccountManagerId: null } : { ...demoSettings };
+    },
+    async savePlatformSettings(input) {
+      if (viewer.role !== "super_admin") throw forbidden();
+      const name = input.workspaceName.trim().replace(/\s+/g, " ");
+      if (name.length < 2 || name.length > 60) throw new WorkError("invalid", "Enter a workspace name between 2 and 60 characters.", "workspaceName");
+      const email = input.supportEmail?.trim().toLowerCase() || null;
+      if (email && (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
+        throw new WorkError("invalid", "Enter a valid email address, or leave it empty.", "supportEmail");
+      }
+      if (input.defaultAccountManagerId && !isActiveStaff(input.defaultAccountManagerId)) {
+        throw new WorkError("invalid", "Choose an active member of the Lean System team.", "defaultAccountManagerId");
+      }
+      Object.assign(demoSettings, {
+        workspaceName: name,
+        supportEmail: email,
+        clientUploadsEnabled: input.clientUploadsEnabled,
+        defaultAccountManagerId: input.defaultAccountManagerId,
+      });
+      fx.activity.push({ id: `act_${Date.now()}`, organizationId: null, projectId: null, actorId: viewer.id, verb: "updated", targetLabel: "platform settings", createdAt: new Date().toISOString() });
+    },
+    async updateMyProfile(input) {
+      const name = input.fullName.trim().replace(/\s+/g, " ");
+      if (name.length < 2 || name.length > 120) throw new WorkError("invalid", "Enter your name (2 to 120 characters).", "fullName");
+      const title = input.title?.trim().replace(/\s+/g, " ") || null;
+      if (title && title.length > 120) throw new WorkError("invalid", "Keep your job title under 120 characters.", "title");
+      const me = fx.users.find((u) => u.id === viewer.id);
+      if (!me) throw forbidden();
+      me.fullName = name;
+      me.title = title;
+      return { ...me };
     },
     async listActivity(filter) {
       const list = fx.activity

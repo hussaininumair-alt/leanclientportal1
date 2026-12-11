@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Add client" };
 
 export default async function NewClientPage() {
   const { user, repo } = await requireCapability("admin.clients.manage");
-  const people = await repo.listUsers({ internal: true });
+  const [people, settings] = await Promise.all([repo.listUsers({ internal: true }), repo.getPlatformSettings()]);
   const staff = people
     .filter((p) => isInternalRole(p.role) && p.status === "active")
     .map((p) => ({ id: p.id, name: p.fullName }))
@@ -21,7 +21,10 @@ export default async function NewClientPage() {
         title="Add a client"
         description="Next you can invite the client's people and set up their first project."
       />
-      <ClientForm staff={staff} defaultManagerId={user.id} />
+      <ClientForm
+        staff={staff}
+        defaultManagerId={staff.some((s) => s.id === settings.defaultAccountManagerId) ? settings.defaultAccountManagerId! : user.id}
+      />
     </div>
   );
 }

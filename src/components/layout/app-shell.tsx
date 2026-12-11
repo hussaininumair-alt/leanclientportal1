@@ -65,7 +65,7 @@ export function AppShell({
               <Bell className="size-4" strokeWidth={1.75} />
               {unread > 0 && <span className="absolute right-2.5 top-2.5 size-2 rounded-full bg-accent ring-2 ring-surface" />}
             </Link>
-            <UserMenu user={sidebar.user} />
+            <UserMenu user={sidebar.user} area={sidebar.area} supportEmail={sidebar.area === "workspace" ? sidebar.supportEmail : null} />
           </div>
         </header>
 

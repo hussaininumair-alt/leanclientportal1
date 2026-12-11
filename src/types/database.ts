@@ -289,6 +289,16 @@ export type Database = {
       post_message: { Args: { thread_id: string; body: string }; Returns: MessageRow };
       set_thread_status: { Args: { thread_id: string; status: MessageThreadRow["status"] }; Returns: MessageThreadRow };
       mark_thread_read: { Args: { thread_id: string }; Returns: undefined };
+      save_platform_settings: {
+        Args: {
+          workspace_name: string;
+          support_email: string | null;
+          client_uploads_enabled: boolean;
+          default_account_manager_id?: string | null;
+        };
+        Returns: undefined;
+      };
+      update_my_profile: { Args: { full_name: string; title?: string | null }; Returns: ProfileRow };
     };
     Enums: { app_role: AppRole };
     CompositeTypes: Record<string, never>;

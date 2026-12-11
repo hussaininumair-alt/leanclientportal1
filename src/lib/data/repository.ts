@@ -11,6 +11,7 @@ import type {
   MilestoneStatus,
   Notification,
   Organization,
+  PlatformSettings,
   Project,
   Role,
   ServiceLine,
@@ -251,5 +252,12 @@ export interface WorkspaceRepository {
   /** Records that the viewer has read the thread and clears its message notifications. */
   markThreadRead(threadId: string): Promise<void>;
   listNotifications(): Promise<Notification[]>;
+
+  /** Everyone can read; clients get the shared keys only (others fall back to defaults). */
+  getPlatformSettings(): Promise<PlatformSettings>;
+  /** Super Admin only. Throws WorkError. */
+  savePlatformSettings(input: PlatformSettings): Promise<void>;
+  /** The signed-in person's own name and job title. Throws WorkError. */
+  updateMyProfile(input: { fullName: string; title: string | null }): Promise<UserProfile>;
   listActivity(filter?: { projectId?: string; limit?: number }): Promise<ActivityEvent[]>;
 }

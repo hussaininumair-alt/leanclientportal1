@@ -12,7 +12,7 @@ import {
 import { inviteUserWithSupabase } from "@/lib/data/invitations";
 import { checkUpload, storageSafeName } from "@/lib/files";
 import type { Database, FileRow, MessageRow, MessageThreadRow, ProjectRow } from "@/types/database";
-import type { MessageThread, UserProfile } from "@/types/domain";
+import { DEFAULT_PLATFORM_SETTINGS, type MessageThread, type PlatformSettings, type UserProfile } from "@/types/domain";
 import * as map from "@/lib/data/mappers";
 
 type Client = SupabaseClient<Database>;
@@ -63,6 +63,11 @@ const WORK_ERRORS: [RegExp, WorkErrorCode, string, string?][] = [
   [/subject must be/i, "invalid", "Enter a subject between 2 and 200 characters.", "subject"],
   [/message must be/i, "invalid", "Write a message of up to 10,000 characters.", "body"],
   [/status must be/i, "invalid", "That status isn't valid."],
+  [/workspace name must be/i, "invalid", "Enter a workspace name between 2 and 60 characters.", "workspaceName"],
+  [/support email/i, "invalid", "Enter a valid email address, or leave it empty.", "supportEmail"],
+  [/account manager must be/i, "invalid", "Choose an active member of the Lean System team.", "defaultAccountManagerId"],
+  [/name must be between 2 and 120/i, "invalid", "Enter your name (2 to 120 characters).", "fullName"],
+  [/job title must be/i, "invalid", "Keep your job title under 120 characters.", "title"],
 ];
 
 function workError(message: string): WorkError {
@@ -238,7 +243,15 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
     },
     async createUploadTarget(input) {
       const check = checkUpload(input);
-      const project = unwrap<ProjectRow | null>(await db.from("projects").select("*").eq("id", input.projectId).maybeSingle());
+      const [projectRes, switchRes] = await Promise.all([
+        db.from("projects").select("*").eq("id", input.projectId).maybeSingle(),
+        db.from("platform_settings").select("value").eq("key", "client_uploads_enabled").maybeSingle(),
+      ]);
+      // Storage enforces this too; checking first gives a clear message.
+      if (viewer.organizationId && unwrap<{ value: unknown } | null>(switchRes)?.value === false) {
+        throw new WorkError("forbidden", "File uploads are turned off for client accounts. Please send files to your Lean System team.");
+      }
+      const project = unwrap<ProjectRow | null>(projectRes);
       if (!project) throw new WorkError("not_found", "That project no longer exists.");
       const storagePath = `${project.organization_id}/${project.id}/${crypto.randomUUID()}-${storageSafeName(input.fileName)}`;
       const { data, error } = await db.storage.from(FILES_BUCKET).createSignedUploadUrl(storagePath);
@@ -333,6 +346,31 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
       return unwrap(
         await db.from("notifications").select("*").order("created_at", { ascending: false }).limit(100),
       ).map(map.notification);
+    },
+    async getPlatformSettings() {
+      const rows = unwrap<{ key: string; value: unknown }[]>(await db.from("platform_settings").select("key, value"));
+      const v = new Map(rows.map((r) => [r.key, r.value]));
+      const str = (k: string) => (typeof v.get(k) === "string" ? (v.get(k) as string) : null);
+      return {
+        workspaceName: str("workspace_name") ?? DEFAULT_PLATFORM_SETTINGS.workspaceName,
+        supportEmail: str("support_email"),
+        clientUploadsEnabled: typeof v.get("client_uploads_enabled") === "boolean" ? (v.get("client_uploads_enabled") as boolean) : true,
+        defaultAccountManagerId: str("default_account_manager_id"),
+      } satisfies PlatformSettings;
+    },
+    async savePlatformSettings(input) {
+      const { error } = await db.rpc("save_platform_settings", {
+        workspace_name: input.workspaceName,
+        support_email: input.supportEmail,
+        client_uploads_enabled: input.clientUploadsEnabled,
+        default_account_manager_id: input.defaultAccountManagerId,
+      });
+      if (error) throw workError(error.message);
+    },
+    async updateMyProfile(input) {
+      const { data, error } = await db.rpc("update_my_profile", { full_name: input.fullName, title: input.title });
+      if (error || !data) throw workError(error?.message ?? "");
+      return map.profile(data);
     },
     async listActivity(filter) {
       let q = db

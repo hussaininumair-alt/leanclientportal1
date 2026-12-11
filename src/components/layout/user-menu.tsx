@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, LifeBuoy, LogOut, Settings2, UserRound } from "lucide-react";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -13,9 +14,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/app/login/actions";
 import type { ShellUser } from "@/components/layout/sidebar";
+import type { Area } from "@/config/navigation";
 
-/** Signed-in person, top right: avatar, name and role, with sign-out. */
-export function UserMenu({ user }: { user: ShellUser }) {
+/** Signed-in person, top right: avatar, name and role, account links and sign-out. */
+export function UserMenu({ user, area, supportEmail }: { user: ShellUser; area: Area; supportEmail?: string | null }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-left outline-none transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pr-3.5">
@@ -32,9 +34,25 @@ export function UserMenu({ user }: { user: ShellUser }) {
           <div className="truncate">{user.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
-          <UserRound /> Profile and preferences
+        <DropdownMenuItem asChild>
+          <Link href={`/${area}/account`}>
+            <UserRound /> Account settings
+          </Link>
         </DropdownMenuItem>
+        {area === "admin" && user.role === "super_admin" && (
+          <DropdownMenuItem asChild>
+            <Link href="/admin/settings">
+              <Settings2 /> Platform settings
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {supportEmail && (
+          <DropdownMenuItem asChild>
+            <a href={`mailto:${supportEmail}`}>
+              <LifeBuoy /> Contact support
+            </a>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <form action={signOut}>
           <DropdownMenuItem asChild>

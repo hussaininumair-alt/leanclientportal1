@@ -210,3 +210,22 @@ export interface ActivityEvent {
   targetLabel: string;
   createdAt: ISODate;
 }
+
+// ─── Settings ──────────────────────────────────────────────────────
+export interface PlatformSettings {
+  /** Shown to everyone in the sidebar and emails. */
+  workspaceName: string;
+  /** Shown to clients as "Contact support". */
+  supportEmail: string | null;
+  /** When off, only Lean System staff can upload files (enforced in Storage). */
+  clientUploadsEnabled: boolean;
+  /** Preselected for new clients. Visible to Lean staff only. */
+  defaultAccountManagerId: Id | null;
+}
+
+export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
+  workspaceName: "Lean Workspace",
+  supportEmail: null,
+  clientUploadsEnabled: true,
+  defaultAccountManagerId: null,
+};

@@ -20,10 +20,14 @@ export interface SidebarProps {
   /** Workspace context shown under the logo (client org name or "Administration"). */
   context: { title: string; subtitle: string };
   counts: Partial<Record<NavCountKey, number>>;
+  /** Workspace name from platform settings. */
+  productName: string;
+  /** Shown to clients as "Contact support" in the user menu. */
+  supportEmail?: string | null;
   onNavigate?: () => void;
 }
 
-export function Sidebar({ area, user, context, counts, onNavigate }: SidebarProps) {
+export function Sidebar({ area, user, context, counts, productName, onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const sections = NAVIGATION[area]
     .map((s) => ({ ...s, items: s.items.filter((i) => can(user.role, i.capability)) }))
@@ -90,7 +94,7 @@ export function Sidebar({ area, user, context, counts, onNavigate }: SidebarProp
         ))}
       </nav>
 
-      <div className="border-t border-sidebar-border px-6 py-4 text-xs text-sidebar-fg-muted">Lean Workspace</div>
+      <div className="truncate border-t border-sidebar-border px-6 py-4 text-xs text-sidebar-fg-muted">{productName}</div>
     </div>
   );
 }

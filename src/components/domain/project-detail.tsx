@@ -40,14 +40,16 @@ export async function ProjectDetail({
   organization: Organization | null;
   viewer: UserProfile;
 }) {
-  const [milestones, tasks, deliverables, files, activity, people] = await Promise.all([
+  const [milestones, tasks, deliverables, files, activity, people, settings] = await Promise.all([
     repo.listMilestones({ projectId: project.id }),
     repo.listTasks({ projectId: project.id }),
     repo.listDeliverables({ projectId: project.id }),
     repo.listFiles({ projectId: project.id }),
     repo.listActivity({ projectId: project.id, limit: 8 }),
     repo.listUsers(),
+    repo.getPlatformSettings(),
   ]);
+  const canUpload = project.status !== "completed" && (audience === "internal" || settings.clientUploadsEnabled);
   const peopleById = indexById(people);
   const projectsById = new Map([[project.id, project]]);
   const base = audience === "client" ? "/workspace" : "/admin";
@@ -180,7 +182,7 @@ export async function ProjectDetail({
             />
           </Panel>
           <Panel title="Files" description={audience === "client" ? "Shared with Lean System for this project" : "Shared with the client"}>
-            {project.status !== "completed" && (
+            {canUpload && (
               <div className="border-b border-line-subtle p-4">
                 <FileUploader projects={[{ id: project.id, name: project.name }]} compact />
               </div>
