@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requireArea } from "@/lib/auth/session";
 import { indexById } from "@/lib/data/lookup";
@@ -7,12 +8,13 @@ import { Panel } from "@/components/shared/panel";
 import { Button } from "@/components/ui/button";
 import { LinkTabs } from "@/components/ui/tabs";
 import { ThreadList } from "@/components/domain/feeds";
+import { LiveThread } from "@/components/messages/live-thread";
 
 export const metadata: Metadata = { title: "Messages & requests" };
 
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const { view } = await searchParams;
-  const { repo } = await requireArea("workspace");
+  const { user, repo, mode } = await requireArea("workspace");
   const [threads, projects, people] = await Promise.all([repo.listThreads(), repo.listProjects(), repo.listUsers()]);
   const current = view === "requests" || view === "resolved" ? view : "open";
   const open = threads.filter((t) => t.status !== "resolved");
@@ -26,9 +28,16 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         title="Messages & requests"
         description="Talk to your Lean System team, or raise a change request against a project."
         actions={
-          <Button variant="primary" disabled title="Messaging goes live with Supabase Realtime">
-            <Plus /> New message
-          </Button>
+          <>
+            <Button asChild>
+              <Link href="/workspace/messages/new?kind=request">Raise a request</Link>
+            </Button>
+            <Button asChild variant="primary">
+              <Link href="/workspace/messages/new">
+                <Plus /> New message
+              </Link>
+            </Button>
+          </>
         }
       />
       <LinkTabs
@@ -40,8 +49,20 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           { value: "resolved", label: "Resolved", href: "/workspace/messages?view=resolved", count: resolved.length },
         ]}
       />
+      <LiveThread viewerId={user.id} live={mode === "supabase"} />
       <Panel>
-        <ThreadList threads={shown} people={indexById(people)} projects={indexById(projects)} />
+        <ThreadList
+          threads={shown}
+          people={indexById(people)}
+          projects={indexById(projects)}
+          empty={
+            current === "resolved"
+              ? { title: "Nothing resolved yet", description: "Conversations you or the Lean team mark resolved appear here." }
+              : current === "requests"
+                ? { title: "No open requests", description: "Raise a request when you'd like something added or changed." }
+                : undefined
+          }
+        />
       </Panel>
     </>
   );

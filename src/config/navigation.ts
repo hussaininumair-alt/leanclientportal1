@@ -75,6 +75,7 @@ export const NAVIGATION: Record<Area, NavSection[]> = {
         { label: "Milestones", href: "/admin/milestones", icon: Milestone, capability: "admin.view" },
         { label: "Deliverables", href: "/admin/deliverables", icon: PackageCheck, capability: "admin.deliverables.manage" },
         { label: "Approvals", href: "/admin/approvals", icon: CircleCheckBig, capability: "admin.view", count: "approvals" },
+        { label: "Messages", href: "/admin/messages", icon: MessagesSquare, capability: "admin.view", count: "messages" },
       ],
     },
     {

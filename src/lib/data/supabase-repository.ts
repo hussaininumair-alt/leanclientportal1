@@ -11,7 +11,7 @@ import {
 } from "@/lib/data/repository";
 import { inviteUserWithSupabase } from "@/lib/data/invitations";
 import { checkUpload, storageSafeName } from "@/lib/files";
-import type { Database, FileRow, ProjectRow } from "@/types/database";
+import type { Database, FileRow, MessageRow, MessageThreadRow, ProjectRow } from "@/types/database";
 import type { MessageThread, UserProfile } from "@/types/domain";
 import * as map from "@/lib/data/mappers";
 
@@ -59,6 +59,10 @@ const WORK_ERRORS: [RegExp, WorkErrorCode, string, string?][] = [
   [/assignee must be on the project team/i, "invalid", "Assign it to someone on the project team.", "assigneeId"],
   [/assignee must belong to the client/i, "invalid", "Assign it to someone at the client, or leave it unassigned.", "assigneeId"],
   [/assignee is not available/i, "invalid", "That person's account isn't active.", "assigneeId"],
+  [/thread not found/i, "not_found", "That conversation no longer exists, or you no longer have access to it."],
+  [/subject must be/i, "invalid", "Enter a subject between 2 and 200 characters.", "subject"],
+  [/message must be/i, "invalid", "Write a message of up to 10,000 characters.", "body"],
+  [/status must be/i, "invalid", "That status isn't valid."],
 ];
 
 function workError(message: string): WorkError {
@@ -78,6 +82,13 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
  * Security decides what is returned — no visibility logic lives here.
  */
 export function createSupabaseRepository(db: Client, viewer: UserProfile): WorkspaceRepository {
+  const threadOf = (t: MessageThreadRow, last: MessageRow | undefined, lastRead: string | undefined): MessageThread =>
+    map.thread(t, {
+      preview: last?.body ?? "",
+      lastAuthorId: last?.author_id ?? t.created_by_id,
+      unread: !!last && last.author_id !== viewer.id && (!lastRead || lastRead < last.created_at),
+    });
+
   return {
     async listOrganizations() {
       return unwrap(await db.from("organizations").select("*").order("name")).map(map.organization);
@@ -277,18 +288,46 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
         db.from("messages").select("*").in("thread_id", ids).order("created_at", { ascending: false }).limit(500),
         db.from("thread_reads").select("*").in("thread_id", ids).eq("user_id", viewer.id),
       ]);
-      const latest = new Map<string, Database["public"]["Tables"]["messages"]["Row"]>();
+      const latest = new Map<string, MessageRow>();
       for (const m of unwrap(messages)) if (!latest.has(m.thread_id)) latest.set(m.thread_id, m);
       const readAt = new Map(unwrap(reads).map((r) => [r.thread_id, r.last_read_at]));
-      return threads.map((t): MessageThread => {
-        const last = latest.get(t.id);
-        const lastRead = readAt.get(t.id);
-        return map.thread(t, {
-          preview: last?.body ?? "",
-          lastAuthorId: last?.author_id ?? t.created_by_id,
-          unread: !!last && last.author_id !== viewer.id && (!lastRead || lastRead < last.created_at),
-        });
+      return threads.map((t) => threadOf(t, latest.get(t.id), readAt.get(t.id)));
+    },
+    async getThread(id) {
+      const [threadRes, messageRes, readRes] = await Promise.all([
+        db.from("message_threads").select("*").eq("id", id).maybeSingle(),
+        db.from("messages").select("*").eq("thread_id", id).order("created_at").limit(1000),
+        db.from("thread_reads").select("*").eq("thread_id", id).eq("user_id", viewer.id).maybeSingle(),
+      ]);
+      const row = unwrap<MessageThreadRow | null>(threadRes);
+      if (!row) return null;
+      const messages = unwrap<MessageRow[]>(messageRes);
+      const read = unwrap<{ last_read_at: string } | null>(readRes);
+      return { thread: threadOf(row, messages.at(-1), read?.last_read_at), messages: messages.map(map.message) };
+    },
+    async startThread(input) {
+      const { data, error } = await db.rpc("start_thread", {
+        organization_id: input.organizationId,
+        project_id: input.projectId,
+        kind: input.kind,
+        subject: input.subject,
+        body: input.body,
       });
+      if (error || !data) throw workError(error?.message ?? "");
+      return map.thread(data, { preview: input.body, lastAuthorId: viewer.id, unread: false });
+    },
+    async postMessage(threadId, body) {
+      const { data, error } = await db.rpc("post_message", { thread_id: threadId, body });
+      if (error || !data) throw workError(error?.message ?? "");
+      return map.message(data);
+    },
+    async setThreadStatus(threadId, status) {
+      const { error } = await db.rpc("set_thread_status", { thread_id: threadId, status });
+      if (error) throw workError(error.message);
+    },
+    async markThreadRead(threadId) {
+      const { error } = await db.rpc("mark_thread_read", { thread_id: threadId });
+      if (error) console.error("[messages] mark_thread_read failed", error.message);
     },
     async listNotifications() {
       return unwrap(

@@ -63,8 +63,16 @@ export const APPROVAL_STATUS: Record<ApprovalStatus, Meta> = {
 
 export const THREAD_STATUS: Record<ThreadStatus, Meta> = {
   open: { label: "Open", tone: "neutral" },
-  awaiting_client: { label: "Awaiting reply", tone: "warning" },
+  awaiting_client: { label: "Awaiting your reply", tone: "warning" },
   awaiting_lean: { label: "With Lean", tone: "info" },
+  resolved: { label: "Resolved", tone: "success" },
+};
+
+/** The same statuses, worded for the Lean System team. */
+export const ADMIN_THREAD_STATUS: Record<ThreadStatus, Meta> = {
+  open: { label: "Open", tone: "neutral" },
+  awaiting_client: { label: "Waiting on client", tone: "neutral" },
+  awaiting_lean: { label: "Needs reply", tone: "warning" },
   resolved: { label: "Resolved", tone: "success" },
 };
 

@@ -4,9 +4,10 @@ import { DemoBanner } from "@/components/layout/demo-banner";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, repo, mode } = await requireArea("admin");
-  const [approvals, myTasks, notifications] = await Promise.all([
+  const [approvals, myTasks, threads, notifications] = await Promise.all([
     repo.listApprovals({ status: "pending" }),
     repo.listTasks({ assigneeId: user.id }),
+    repo.listThreads(),
     repo.listNotifications(),
   ]);
 
@@ -18,6 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       counts={{
         approvals: approvals.length,
         tasks: myTasks.filter((t) => t.status !== "done").length,
+        messages: threads.filter((t) => t.unread).length,
         notifications: notifications.filter((n) => !n.readAt).length,
       }}
       banner={mode === "demo" ? <DemoBanner user={user} /> : null}

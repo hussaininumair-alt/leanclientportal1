@@ -14,6 +14,7 @@ import type {
   Approval,
   Deliverable,
   FileAsset,
+  Message,
   MessageThread,
   Milestone,
   Notification,
@@ -218,21 +219,44 @@ export const files: FileAsset[] = fs.map(([id, projectId, name, mimeType, sizeBy
 export const threads: MessageThread[] = [
   { id: "thr_1", organizationId: "org_harbourline", projectId: "prj_hrl_wa", kind: "message", subject: "Template messages — tone for luxury listings", status: "awaiting_client", createdById: "usr_james", lastMessageAt: h(-1.5), lastMessagePreview: "We've softened the opening line for listings above 5M. Could you confirm before we submit to Meta?", lastAuthorId: "usr_james", unread: true },
   { id: "thr_2", organizationId: "org_harbourline", projectId: "prj_hrl_web", kind: "request", subject: "Add Arabic language toggle to the new site", status: "awaiting_lean", createdById: "usr_layla", lastMessageAt: h(-20), lastMessagePreview: "Is this something we can include before launch, or should it be phase two?", lastAuthorId: "usr_layla", unread: false },
-  { id: "thr_3", organizationId: "org_harbourline", projectId: "prj_hrl_web", kind: "message", subject: "Area guide copy — timeline", status: "open", createdById: "usr_sana", lastMessageAt: h(-26), lastMessagePreview: "Omar: I'll send the first six guides by Thursday.", lastAuthorId: "usr_omar", unread: false },
+  { id: "thr_3", organizationId: "org_harbourline", projectId: "prj_hrl_web", kind: "message", subject: "Area guide copy — timeline", status: "open", createdById: "usr_sana", lastMessageAt: h(-26), lastMessagePreview: "I'll send the first six guides by Thursday.", lastAuthorId: "usr_omar", unread: false },
   { id: "thr_4", organizationId: "org_harbourline", projectId: null, kind: "request", subject: "Invoice copy for November", status: "resolved", createdById: "usr_omar", lastMessageAt: h(-140), lastMessagePreview: "Sent to accounts@ — thanks!", lastAuthorId: "usr_sana", unread: false },
   { id: "thr_5", organizationId: "org_meridian", projectId: "prj_mer_lq", kind: "message", subject: "Routing rules — budget bands", status: "awaiting_client", createdById: "usr_sana", lastMessageAt: h(-22), lastMessagePreview: "We need the final AED bands per tower before we can finish routing.", lastAuthorId: "usr_sana", unread: true },
   { id: "thr_6", organizationId: "org_crestview", projectId: "prj_crv_lg", kind: "request", subject: "Access to Meta Business Manager", status: "awaiting_client", createdById: "usr_james", lastMessageAt: h(-30), lastMessagePreview: "Partner request sent — please accept from Business Settings.", lastAuthorId: "usr_james", unread: false },
 ];
 
+// Conversation history. The last message of each thread matches its preview above.
+type MsgSeed = [threadId: string, authorId: string, hoursAgo: number, body: string];
+const msgSeeds: MsgSeed[] = [
+  ["thr_1", "usr_layla", 28, "Could we keep the WhatsApp templates warm, but a little more formal for the high-end listings? A few of our agents felt the first draft was too casual."],
+  ["thr_1", "usr_james", 1.5, "We've softened the opening line for listings above 5M. Could you confirm before we submit to Meta?"],
+  ["thr_2", "usr_layla", 20, "A lot of our buyers read Arabic first. Is this something we can include before launch, or should it be phase two?"],
+  ["thr_3", "usr_sana", 50, "Omar, when can we expect the area guide copy? We'd like to start laying out the pages next week."],
+  ["thr_3", "usr_omar", 26, "I'll send the first six guides by Thursday."],
+  ["thr_4", "usr_omar", 160, "Could you resend the November invoice with our updated company address?"],
+  ["thr_4", "usr_sana", 140, "Sent to accounts@ — thanks!"],
+  ["thr_5", "usr_sana", 22, "We need the final AED bands per tower before we can finish routing."],
+  ["thr_6", "usr_james", 32, "To launch the campaigns we need partner access to your Meta Business Manager."],
+  ["thr_6", "usr_priya", 31, "Happy to — what do I need to do on our side?"],
+  ["thr_6", "usr_james", 30, "Partner request sent — please accept from Business Settings."],
+];
+export const messages: Message[] = msgSeeds.map(([threadId, authorId, hoursAgo, body], i) => ({
+  id: `msg_${i + 1}`,
+  threadId,
+  authorId,
+  body,
+  createdAt: h(-hoursAgo),
+}));
+
 // ─── Notifications ──────────────────────────────────────────────────
 type NS = [id: string, userId: string, kind: Notification["kind"], title: string, body: string, href: string | null, hoursAgo: number, read: boolean];
 const ns: NS[] = [
   ["ntf_1", "usr_layla", "approval_requested", "Approval requested", "Property detail page — staging build", "/workspace/approvals", 5, false],
-  ["ntf_2", "usr_layla", "message_received", "James Carter replied", "Template messages — tone for luxury listings", "/workspace/messages", 1.5, false],
+  ["ntf_2", "usr_layla", "message_received", "James Carter replied", "Template messages — tone for luxury listings", "/workspace/messages/thr_1", 1.5, false],
   ["ntf_3", "usr_layla", "approval_requested", "Approval requested", "WhatsApp template messages (8)", "/workspace/approvals", 8, false],
   ["ntf_4", "usr_layla", "milestone_completed", "Milestone completed", "Website rebuild · Design system & key pages", "/workspace/projects/prj_hrl_web", 72, true],
   ["ntf_5", "usr_layla", "file_uploaded", "New file", "Property page — mobile.png", "/workspace/files", 6, true],
-  ["ntf_6", "usr_omar", "message_received", "James Carter replied", "Template messages — tone for luxury listings", "/workspace/messages", 1.5, false],
+  ["ntf_6", "usr_omar", "message_received", "James Carter replied", "Template messages — tone for luxury listings", "/workspace/messages/thr_1", 1.5, false],
   ["ntf_7", "usr_omar", "deliverable_shared", "Deliverable shared", "Property detail page — staging build", "/workspace/deliverables", 5, true],
   ["ntf_8", "usr_sana", "approval_decided", "Changes requested", "Layla Haddad on Audience & channel strategy", "/admin/approvals", 28, false],
   ["ntf_9", "usr_sana", "message_received", "New request from Layla Haddad", "Add Arabic language toggle to the new site", "/admin/projects", 20, false],

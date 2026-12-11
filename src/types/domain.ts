@@ -173,6 +173,14 @@ export interface MessageThread {
   unread: boolean;
 }
 
+export interface Message {
+  id: Id;
+  threadId: Id;
+  authorId: Id;
+  body: string;
+  createdAt: ISODate;
+}
+
 export type NotificationKind =
   | "approval_requested"
   | "approval_decided"

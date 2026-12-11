@@ -1,9 +1,20 @@
 import "server-only";
 import * as fx from "@/demo/fixtures";
 import { isClientRole, isInternalRole } from "@/lib/auth/permissions";
-import { ApprovalDecisionError, NOTE_MAX_LENGTH, OnboardingError, WorkError, type WorkspaceRepository } from "@/lib/data/repository";
+import {
+  ApprovalDecisionError,
+  MESSAGE_MAX_LENGTH,
+  NOTE_MAX_LENGTH,
+  OnboardingError,
+  SUBJECT_MAX_LENGTH,
+  WorkError,
+  type WorkspaceRepository,
+} from "@/lib/data/repository";
 import { checkUpload, storageSafeName } from "@/lib/files";
-import type { NotificationKind, Project, Task, UserProfile } from "@/types/domain";
+import type { MessageThread, NotificationKind, Project, Task, UserProfile } from "@/types/domain";
+
+/** Demo read receipts: "threadId:userId" → last read time. Server memory only. */
+const threadReads = new Map<string, string>();
 
 const byDateDesc = <T,>(key: keyof T) => (a: T, b: T) => String(b[key]).localeCompare(String(a[key]));
 
@@ -69,6 +80,55 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
         ownerSide === "lean" ? "Assign it to someone on the project team." : "Assign it to someone at the client, or leave it unassigned.",
         "assigneeId",
       );
+    }
+  };
+
+  // ── Messaging helpers: mirror the messaging migration's functions.
+  const visibleThread = (id: string) => fx.threads.find((t) => t.id === id && canSeeOrg(t.organizationId));
+  const withViewerState = (t: MessageThread): MessageThread => {
+    const list = fx.messages.filter((m) => m.threadId === t.id);
+    const last = list.reduce<(typeof list)[number] | undefined>((a, m) => (!a || m.createdAt > a.createdAt ? m : a), undefined);
+    const readAt = threadReads.get(`${t.id}:${viewer.id}`);
+    const unread = !!last && last.authorId !== viewer.id && (readAt ? readAt < last.createdAt : t.unread);
+    return { ...t, lastMessagePreview: last?.body ?? "", lastAuthorId: last?.authorId ?? t.createdById, unread };
+  };
+  const sideStatus = () => (client ? "awaiting_lean" : "awaiting_client") as MessageThread["status"];
+  const cleanBody = (body: string) => {
+    const b = body.trim();
+    if (b.length < 1 || b.length > MESSAGE_MAX_LENGTH) throw new WorkError("invalid", "Write a message of up to 10,000 characters.", "body");
+    return b;
+  };
+  const addMessage = (t: MessageThread, body: string) => {
+    const now = new Date().toISOString();
+    const m = { id: `msg_${Date.now()}`, threadId: t.id, authorId: viewer.id, body, createdAt: now };
+    fx.messages.push(m);
+    threadReads.set(`${t.id}:${viewer.id}`, now);
+    return m;
+  };
+  // Mirrors private.notify_message()
+  const notifyMessage = (t: MessageThread, body: string, isNew: boolean) => {
+    const preview = body.replace(/\s+/g, " ").slice(0, 140);
+    const title = isNew && t.kind === "request" ? `New request from ${viewer.fullName}` : isNew ? `New message from ${viewer.fullName}` : `${viewer.fullName} replied`;
+    let recipients: UserProfile[];
+    let href: string;
+    if (client) {
+      href = `/admin/messages/${t.id}`;
+      const lead = fx.projects.find((p) => p.id === t.projectId)?.leadId ?? null;
+      const accountManager = fx.organizations.find((o) => o.id === t.organizationId)?.accountManagerId ?? null;
+      const staff = fx.users.filter((u) => u.status === "active" && isInternalRole(u.role));
+      const posted = new Set(fx.messages.filter((m) => m.threadId === t.id).map((m) => m.authorId));
+      recipients = staff.filter((u) => u.id === lead || u.id === accountManager || posted.has(u.id));
+      if (!lead && !accountManager && !staff.some((u) => posted.has(u.id))) {
+        recipients = staff.filter((u) => u.role === "super_admin" || u.role === "project_manager");
+      }
+    } else {
+      href = `/workspace/messages/${t.id}`;
+      recipients = fx.users.filter((u) => u.status === "active" && u.organizationId === t.organizationId);
+    }
+    for (const r of recipients) {
+      if (r.id === viewer.id) continue;
+      if (fx.notifications.some((n) => n.userId === r.id && !n.readAt && n.href === href)) continue;
+      notify(r.id, "message_received", title, `${t.subject} — ${preview}`, href);
     }
   };
 
@@ -421,7 +481,76 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       return null; // nothing is stored in demo mode
     },
     async listThreads() {
-      return fx.threads.filter((t) => canSeeOrg(t.organizationId)).sort(byDateDesc("lastMessageAt"));
+      return fx.threads
+        .filter((t) => canSeeOrg(t.organizationId))
+        .map(withViewerState)
+        .sort(byDateDesc("lastMessageAt"));
+    },
+    async getThread(id) {
+      const t = visibleThread(id);
+      if (!t) return null;
+      const messages = fx.messages.filter((m) => m.threadId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      return { thread: withViewerState(t), messages };
+    },
+    async startThread(input) {
+      if (viewer.status !== "active" || !canSeeOrg(input.organizationId)) throw forbidden();
+      const subject = cleanTitle(input.subject);
+      if (subject.length < 2 || subject.length > SUBJECT_MAX_LENGTH) {
+        throw new WorkError("invalid", "Enter a subject between 2 and 200 characters.", "subject");
+      }
+      const body = cleanBody(input.body);
+      if (input.projectId && !visibleProjects.some((p) => p.id === input.projectId && p.organizationId === input.organizationId)) {
+        throw new WorkError("not_found", "That item no longer exists. Refresh the page and try again.");
+      }
+      const now = new Date().toISOString();
+      const t: MessageThread = {
+        id: `thr_${Date.now()}`,
+        organizationId: input.organizationId,
+        projectId: input.projectId,
+        kind: input.kind,
+        subject,
+        status: sideStatus(),
+        createdById: viewer.id,
+        lastMessageAt: now,
+        lastMessagePreview: body,
+        lastAuthorId: viewer.id,
+        // Unread for everyone without a read receipt (the author gets one below).
+        unread: true,
+      };
+      fx.threads.push(t);
+      addMessage(t, body);
+      if (t.kind === "request") logActivity(t.organizationId, t.projectId, "raised a request", t.subject);
+      notifyMessage(t, body, true);
+      return withViewerState(t);
+    },
+    async postMessage(threadId, body) {
+      const t = visibleThread(threadId);
+      if (!t) throw new WorkError("not_found", "That conversation no longer exists, or you no longer have access to it.");
+      const clean = cleanBody(body);
+      const m = addMessage(t, clean);
+      t.lastMessageAt = m.createdAt;
+      t.status = sideStatus();
+      t.unread = true;
+      notifyMessage(t, clean, false);
+      return m;
+    },
+    async setThreadStatus(threadId, status) {
+      const t = visibleThread(threadId);
+      if (!t) throw new WorkError("not_found", "That conversation no longer exists, or you no longer have access to it.");
+      if (status === "resolved" ? t.status === "resolved" : t.status !== "resolved") return;
+      t.status = status === "resolved" ? "resolved" : sideStatus();
+      if (t.status === "resolved" && t.kind === "request") logActivity(t.organizationId, t.projectId, "resolved request", t.subject);
+    },
+    async markThreadRead(threadId) {
+      const t = visibleThread(threadId);
+      if (!t) return;
+      const now = new Date().toISOString();
+      threadReads.set(`${t.id}:${viewer.id}`, now);
+      for (const n of fx.notifications) {
+        if (n.userId === viewer.id && !n.readAt && n.kind === "message_received" && (n.href === `/admin/messages/${t.id}` || n.href === `/workspace/messages/${t.id}`)) {
+          n.readAt = now;
+        }
+      }
     },
     async listNotifications() {
       return fx.notifications.filter((n) => n.userId === viewer.id).sort(byDateDesc("createdAt"));

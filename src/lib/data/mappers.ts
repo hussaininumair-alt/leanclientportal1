@@ -124,6 +124,14 @@ export const thread = (
   unread: extra.unread,
 });
 
+export const message = (r: DB.MessageRow): D.Message => ({
+  id: r.id,
+  threadId: r.thread_id,
+  authorId: r.author_id,
+  body: r.body,
+  createdAt: r.created_at,
+});
+
 export const notification = (r: DB.NotificationRow): D.Notification => ({
   id: r.id,
   userId: r.user_id,

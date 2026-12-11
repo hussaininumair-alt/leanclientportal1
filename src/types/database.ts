@@ -276,6 +276,19 @@ export type Database = {
       delete_task: { Args: { task_id: string }; Returns: undefined };
       record_file: { Args: { project_id: string; storage_path: string; name: string }; Returns: FileRow };
       delete_file: { Args: { file_id: string }; Returns: string };
+      start_thread: {
+        Args: {
+          organization_id: string;
+          subject: string;
+          body: string;
+          project_id?: string | null;
+          kind?: MessageThreadRow["kind"];
+        };
+        Returns: MessageThreadRow;
+      };
+      post_message: { Args: { thread_id: string; body: string }; Returns: MessageRow };
+      set_thread_status: { Args: { thread_id: string; status: MessageThreadRow["status"] }; Returns: MessageThreadRow };
+      mark_thread_read: { Args: { thread_id: string }; Returns: undefined };
     };
     Enums: { app_role: AppRole };
     CompositeTypes: Record<string, never>;

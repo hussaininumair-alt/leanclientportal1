@@ -4,7 +4,9 @@ import type {
   ApprovalStatus,
   Deliverable,
   FileAsset,
+  Message,
   MessageThread,
+  ThreadKind,
   Milestone,
   MilestoneStatus,
   Notification,
@@ -122,6 +124,23 @@ export interface UploadTarget {
   mimeType: string;
 }
 
+export const MESSAGE_MAX_LENGTH = 10000;
+export const SUBJECT_MAX_LENGTH = 200;
+
+export interface StartThreadInput {
+  organizationId: string;
+  projectId: string | null;
+  kind: ThreadKind;
+  subject: string;
+  body: string;
+}
+
+export interface ThreadWithMessages {
+  thread: MessageThread;
+  /** Oldest first. */
+  messages: Message[];
+}
+
 export interface CreateOrganizationInput {
   name: string;
   city: string;
@@ -221,6 +240,16 @@ export interface WorkspaceRepository {
   getDownloadUrl(id: string): Promise<string | null>;
 
   listThreads(): Promise<MessageThread[]>;
+  /** The thread and its messages, or null when it doesn't exist or isn't visible. */
+  getThread(id: string): Promise<ThreadWithMessages | null>;
+  /** Anyone who can see the organization. Throws WorkError. */
+  startThread(input: StartThreadInput): Promise<MessageThread>;
+  /** Replying moves the thread to the other side's court and reopens a resolved one. Throws WorkError. */
+  postMessage(threadId: string, body: string): Promise<Message>;
+  /** "open" reopens a resolved thread. Throws WorkError. */
+  setThreadStatus(threadId: string, status: "resolved" | "open"): Promise<void>;
+  /** Records that the viewer has read the thread and clears its message notifications. */
+  markThreadRead(threadId: string): Promise<void>;
   listNotifications(): Promise<Notification[]>;
   listActivity(filter?: { projectId?: string; limit?: number }): Promise<ActivityEvent[]>;
 }

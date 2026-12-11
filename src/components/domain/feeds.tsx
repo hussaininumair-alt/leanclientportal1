@@ -13,10 +13,10 @@ import {
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/states";
-import { StatusBadge, THREAD_STATUS } from "@/components/shared/status";
+import { ADMIN_THREAD_STATUS, StatusBadge, THREAD_STATUS } from "@/components/shared/status";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { ActivityEvent, MessageThread, Notification, NotificationKind, Project, UserProfile } from "@/types/domain";
+import type { ActivityEvent, MessageThread, Notification, NotificationKind, Organization, Project, UserProfile } from "@/types/domain";
 
 export function ActivityFeed({
   events,
@@ -59,37 +59,59 @@ export function ThreadList({
   threads,
   people,
   projects,
+  organizations,
+  area = "workspace",
+  empty,
 }: {
   threads: MessageThread[];
   people: Map<string, UserProfile>;
   projects: Map<string, Project>;
+  /** Shown on each row in the admin area. */
+  organizations?: Map<string, Organization>;
+  area?: "workspace" | "admin";
+  empty?: { title: string; description: string };
 }) {
   if (!threads.length) {
-    return <EmptyState icon={MessagesSquare} title="No conversations yet" description="Start a message or raise a request with the Lean team." />;
+    return (
+      <EmptyState
+        icon={MessagesSquare}
+        title={empty?.title ?? "No conversations yet"}
+        description={empty?.description ?? "Start a message or raise a request with the Lean team."}
+      />
+    );
   }
+  const statuses = area === "admin" ? ADMIN_THREAD_STATUS : THREAD_STATUS;
   return (
     <ul className="divide-y divide-line-subtle">
       {threads.map((t) => {
         const author = people.get(t.lastAuthorId);
+        const authorName = author?.fullName ?? (area === "workspace" ? "Lean System" : "Former user");
         const project = t.projectId ? projects.get(t.projectId) : undefined;
+        const org = organizations?.get(t.organizationId);
         return (
-          <li key={t.id} className="flex gap-3 px-4 py-3.5 transition-colors hover:bg-surface-subtle">
-            <Avatar name={author?.fullName ?? "?"} size="md" className="size-7" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                {t.unread && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
-                <span className={cn("truncate text-[13px]", t.unread ? "font-semibold text-fg" : "font-medium text-fg")}>{t.subject}</span>
-                {t.kind === "request" && <Badge tone="outline">Request</Badge>}
-                <span className="ml-auto shrink-0 text-xs text-fg-muted">{formatRelative(t.lastMessageAt)}</span>
+          <li key={t.id}>
+            <Link
+              href={`/${area}/messages/${t.id}`}
+              className="flex gap-3 px-4 py-3.5 transition-colors hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none"
+            >
+              <Avatar name={authorName} src={author?.avatarUrl} size="md" className="size-7" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  {t.unread && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
+                  <span className={cn("truncate text-[13px] text-fg", t.unread ? "font-semibold" : "font-medium")}>{t.subject}</span>
+                  {t.kind === "request" && <Badge tone="outline">Request</Badge>}
+                  <span className="ml-auto shrink-0 text-xs text-fg-muted">{formatRelative(t.lastMessageAt)}</span>
+                </div>
+                <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted">
+                  <span className="text-fg-secondary">{authorName.split(" ")[0]}:</span> {t.lastMessagePreview}
+                </p>
+                <div className="mt-1.5 flex items-center gap-2 text-2xs text-fg-muted">
+                  <StatusBadge meta={statuses[t.status]} dot={false} />
+                  {org && <span className="truncate font-medium text-fg-secondary">{org.name}</span>}
+                  {project && <span className="truncate">{project.name}</span>}
+                </div>
               </div>
-              <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted">
-                <span className="text-fg-secondary">{author?.fullName.split(" ")[0]}:</span> {t.lastMessagePreview}
-              </p>
-              <div className="mt-1.5 flex items-center gap-2 text-2xs text-fg-muted">
-                <StatusBadge meta={THREAD_STATUS[t.status]} dot={false} />
-                {project && <span className="truncate">{project.name}</span>}
-              </div>
-            </div>
+            </Link>
           </li>
         );
       })}
