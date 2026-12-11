@@ -24,6 +24,7 @@ export const profile = (r: DB.ProfileRow): D.UserProfile => ({
   avatarUrl: r.avatar_url,
   status: r.status,
   lastActiveAt: r.last_active_at,
+  invitedAt: r.invited_at,
 });
 
 export const project = (r: DB.ProjectRow, members: DB.ProjectMemberRow[]): D.Project => ({

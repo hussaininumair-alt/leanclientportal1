@@ -38,7 +38,7 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
   const orgIds = new Set(visibleProjects.map((p) => p.organizationId));
   if (client && viewer.organizationId) orgIds.add(viewer.organizationId);
   const canSeeOrg = (id: string) => manager || orgIds.has(id);
-  const logActivity = (organizationId: string, projectId: string | null, verb: string, targetLabel: string) =>
+  const logActivity = (organizationId: string | null, projectId: string | null, verb: string, targetLabel: string) =>
     fx.activity.push({
       id: `act_${Date.now()}`,
       organizationId,
@@ -320,10 +320,31 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
         avatarUrl: null,
         status: "invited" as const,
         lastActiveAt: null,
+        invitedAt: new Date().toISOString(),
       };
       fx.users.push(user);
       // Demo mode sends nothing and has no real accounts, so there is no link.
       return { user: { ...user }, link: null };
+    },
+    async resendInvitation({ userId }) {
+      const invitee = pendingDemoInvitee(viewer, userId);
+      invitee.invitedAt = new Date().toISOString();
+      logActivity(invitee.organizationId, null, "resent the invitation to", invitee.email);
+      // Demo mode sends nothing and has no real accounts, so there is no link.
+      return { link: null };
+    },
+    async cancelInvitation(userId) {
+      if (userId === viewer.id) throw new OnboardingError("invalid", "You can't cancel your own account.");
+      const invitee = pendingDemoInvitee(viewer, userId);
+      fx.users.splice(fx.users.indexOf(invitee), 1);
+      // Mirrors on delete cascade / set null.
+      for (const p of fx.projects) {
+        p.memberIds = p.memberIds.filter((id) => id !== userId);
+        if (p.leadId === userId) p.leadId = null;
+      }
+      for (const t of fx.tasks) if (t.assigneeId === userId) t.assigneeId = null;
+      for (const o of fx.organizations) if (o.accountManagerId === userId) o.accountManagerId = null;
+      logActivity(invitee.organizationId, null, "cancelled the invitation for", invitee.email);
     },
     async saveMilestone(input) {
       if (!manager) throw forbidden();
@@ -605,6 +626,16 @@ export function createDemoRepository(viewer: UserProfile): WorkspaceRepository {
       return filter?.limit ? list.slice(0, filter.limit) : list;
     },
   };
+}
+
+function pendingDemoInvitee(viewer: UserProfile, userId: string) {
+  if (viewer.role !== "super_admin") throw new OnboardingError("forbidden", "You don't have permission to do that.");
+  const invitee = fx.users.find((u) => u.id === userId);
+  if (!invitee) throw new OnboardingError("not_found", "That invitation no longer exists.");
+  if (invitee.status !== "invited") {
+    throw new OnboardingError("invalid", "They've already accepted, so there's no invitation to change. Manage the account instead.");
+  }
+  return invitee;
 }
 
 function isActiveStaff(id: string): boolean {

@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { LinkTabs } from "@/components/ui/tabs";
 import { StatusBadge, USER_STATUS } from "@/components/shared/status";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { InviteActions } from "./invite-actions";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -23,7 +24,7 @@ export default async function UsersPage({
   searchParams: Promise<{ view?: string; invited?: string }>;
 }) {
   const { view, invited } = await searchParams;
-  const { repo } = await requireCapability("admin.users.manage");
+  const { user: me, repo, mode } = await requireCapability("admin.users.manage");
   const [users, orgs] = await Promise.all([
     repo.listUsers(),
     repo.listOrganizations(),
@@ -38,6 +39,7 @@ export default async function UsersPage({
     view && view in groups ? view : "clients"
   ) as keyof typeof groups;
   const invitedUser = invited ? users.find((u) => u.id === invited) : undefined;
+  const showActions = groups[current].some((u) => u.status === "invited" && u.id !== me.id);
 
   return (
     <>
@@ -116,6 +118,7 @@ export default async function UsersPage({
                 <TH>Role</TH>
                 <TH>Status</TH>
                 <TH className="text-right">Last active</TH>
+                {showActions && <TH className="text-right">Invitation</TH>}
               </tr>
             </THead>
             <TBody>
@@ -144,10 +147,20 @@ export default async function UsersPage({
                   </TD>
                   <TD>
                     <StatusBadge meta={USER_STATUS[u.status]} />
+                    {u.status === "invited" && u.invitedAt && (
+                      <div className="mt-1 whitespace-nowrap text-2xs text-fg-muted">Sent {formatRelative(u.invitedAt)}</div>
+                    )}
                   </TD>
                   <TD className="whitespace-nowrap text-right text-xs text-fg-muted">
                     {u.lastActiveAt ? formatRelative(u.lastActiveAt) : "Never"}
                   </TD>
+                  {showActions && (
+                    <TD className="text-right">
+                      {u.status === "invited" && u.id !== me.id && (
+                        <InviteActions userId={u.id} name={u.fullName} email={u.email} demo={mode === "demo"} />
+                      )}
+                    </TD>
+                  )}
                 </TR>
               ))}
             </TBody>

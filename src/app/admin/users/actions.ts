@@ -66,3 +66,28 @@ export async function inviteUser(_prev: InviteState, form: FormData): Promise<In
   }
   return { error: null, invited: { name: result.user.fullName, email: result.user.email, link: result.link } };
 }
+
+// ─── Pending invitations ────────────────────────────────────────────
+export async function resendInvite(userId: string, delivery: "email" | "link"): Promise<{ error: string | null; link?: string | null }> {
+  if (!userId || (delivery !== "email" && delivery !== "link")) return { error: "That request isn't valid." };
+  const { repo } = await requireCapability("admin.users.manage");
+  try {
+    const { link } = await repo.resendInvitation({ userId, delivery, appOrigin: await appOrigin() });
+    revalidatePath("/admin/users");
+    return { error: null, link };
+  } catch (e) {
+    return { error: e instanceof OnboardingError ? e.message : "The invitation couldn't be resent. Please try again." };
+  }
+}
+
+export async function cancelInvite(userId: string): Promise<{ error: string | null }> {
+  if (!userId) return { error: "That request isn't valid." };
+  const { repo } = await requireCapability("admin.users.manage");
+  try {
+    await repo.cancelInvitation(userId);
+  } catch (e) {
+    return { error: e instanceof OnboardingError ? e.message : "The invitation couldn't be cancelled. Please try again." };
+  }
+  revalidatePath("/admin", "layout");
+  return { error: null };
+}

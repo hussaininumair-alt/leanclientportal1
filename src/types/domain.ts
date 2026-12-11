@@ -42,6 +42,8 @@ export interface UserProfile {
   avatarUrl: string | null;
   status: UserStatus;
   lastActiveAt: ISODate | null;
+  /** When the latest invitation was sent. */
+  invitedAt?: ISODate | null;
 }
 
 // ─── Projects ──────────────────────────────────────────────────────

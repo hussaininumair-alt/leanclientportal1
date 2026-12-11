@@ -176,6 +176,12 @@ export interface InviteUserInput {
   appOrigin: string;
 }
 
+export interface ResendInvitationInput {
+  userId: string;
+  delivery: InviteDelivery;
+  appOrigin: string;
+}
+
 export interface InviteUserResult {
   user: UserProfile;
   /** Present for delivery "link". Single use; opens the set-password page. */
@@ -212,6 +218,13 @@ export interface WorkspaceRepository {
   createProject(input: CreateProjectInput): Promise<Project>;
   /** Super Admin only. Creates the account (status "invited") and sends or returns the invitation. */
   inviteUser(input: InviteUserInput): Promise<InviteUserResult>;
+  /**
+   * Super Admin only, for people who haven't accepted yet. Sends a fresh email
+   * or returns a fresh link; earlier links stop working. Throws OnboardingError.
+   */
+  resendInvitation(input: ResendInvitationInput): Promise<{ link: string | null }>;
+  /** Super Admin only. Removes an invitation that hasn't been accepted, and its account. Throws OnboardingError. */
+  cancelInvitation(userId: string): Promise<void>;
 
   /** Managers only. Throws WorkError. */
   saveMilestone(input: SaveMilestoneInput): Promise<Milestone>;

@@ -9,7 +9,7 @@ import {
   type OnboardingErrorCode,
   type WorkspaceRepository,
 } from "@/lib/data/repository";
-import { inviteUserWithSupabase } from "@/lib/data/invitations";
+import { cancelInvitationWithSupabase, inviteUserWithSupabase, resendInvitationWithSupabase } from "@/lib/data/invitations";
 import { checkUpload, storageSafeName } from "@/lib/files";
 import type { Database, FileRow, MessageRow, MessageThreadRow, ProjectRow } from "@/types/database";
 import { DEFAULT_PLATFORM_SETTINGS, type MessageThread, type PlatformSettings, type UserProfile } from "@/types/domain";
@@ -197,6 +197,12 @@ export function createSupabaseRepository(db: Client, viewer: UserProfile): Works
     },
     async inviteUser(input) {
       return inviteUserWithSupabase(viewer, input);
+    },
+    async resendInvitation(input) {
+      return resendInvitationWithSupabase(viewer, input);
+    },
+    async cancelInvitation(userId) {
+      return cancelInvitationWithSupabase(viewer, userId);
     },
     async saveMilestone(input) {
       const { data, error } = await db.rpc("save_milestone", {
